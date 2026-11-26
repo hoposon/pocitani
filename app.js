@@ -635,7 +635,7 @@ function renderTask() {
   const n = v => `<span class="n">${v}</span>`, op = v => `<span class="op">${v}</span>`;
   let html;
   const brk = '<span class="brk"></span>';
-  const auto = id => `<span class="auto" id="${id}">…</span>`;
+  const auto = id => `<span class="auto" id="${id}"></span>`;
   if (t.rozklad === 'ten') {
     html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${brk}` +
       `${op('=')}${auto('autoMid')}${op(o)}${auto('autoP2')}${op('=')}${box(2)}`;
@@ -698,11 +698,11 @@ function updateBoxes() {
   } else if (t.rozklad) {
     const v0 = G.values[0], v1 = G.values[1];
     const p2 = $('#autoP2');
-    p2.textContent = v1 || '…';
+    p2.textContent = v1 || '';
     p2.classList.toggle('filled', !!v1);
     const mid = $('#autoMid'); // jen u přes desítku; u desítek a jednotek mezivýsledek píše dítě
     if (mid) {
-      mid.textContent = v0 ? (t.op === '+' ? t.a + +v0 : t.a - +v0) : '…';
+      mid.textContent = v0 ? (t.op === '+' ? t.a + +v0 : t.a - +v0) : '';
       mid.classList.toggle('filled', !!v0);
     }
   }
