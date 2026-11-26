@@ -355,6 +355,12 @@ function prepare(raw) {
     // přes desítku: 43 − 8 = 43 − [3] − [5] = 40 − 5 = [35]
     t.rozklad = 'ten'; t.expected = [sp.p1, sp.p2, t.result];
   } else if (t.mode === 'addsub') {
+    const js = jumpSteps(t);
+    if (js && js.length > 1) {
+      // přes stovku skoky: 275 + 95 = 275 + [5] + [20] + [70] = [370], zastávky 275 → 280 → 300 se dopočítají
+      t.rozklad = 'jump'; t.jumps = js; t.expected = [...js.map(s => s[1]), t.result];
+      return t;
+    }
     const pv = splitPlace(t);
     // desítky a jednotky: 247 + 38 = 247 + [30] + [8] = [277] + 8 = [285]
     if (pv) { t.rozklad = 'pv'; t.expected = [pv.big, pv.u, pv.mid, t.result]; }
@@ -479,7 +485,7 @@ function explainAddSub(t) {
     for (const [from, d, to] of js) L.push(`${from} ${o} ${d} = <b>${to}</b>`);
     L.push(`<span class="chain">${t.a} ${o} ${t.b} = ${t.a} ${o} ${js.map(s => s[1]).join(` ${o} `)} = ${t.result}</span>`);
     const same = pv && js.length === 2 && js[0][1] === pv.big && js[1][1] === pv.u;
-    if (pv && !same) L.push(`<span class="alt">Nebo po částech, jako v okénkách: ${t.a} ${o} ${pv.big} ${o} ${pv.u} = ${pv.mid} ${o} ${pv.u} = ${t.result}</span>`);
+    if (pv && !same) L.push(`<span class="alt">Nebo po částech: ${t.a} ${o} ${pv.big} ${o} ${pv.u} = ${pv.mid} ${o} ${pv.u} = ${t.result}</span>`);
     return L;
   }
   if (pv) {
@@ -622,6 +628,12 @@ function renderTask() {
     html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${brk}` +
       `${op('=')}${box(2)}${op(o)}${auto('autoP2')}${op('=')}${box(3)}`;
     $('#taskHelp').textContent = `Rozděl ${t.b} na desítky a jednotky. Nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} desítky, pak jednotky.`;
+  } else if (t.rozklad === 'jump') {
+    const k = t.jumps.length;
+    html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}` +
+      t.jumps.map((_, i) => `${op(o)}${box(i)}`).join('') + `${brk}${op('=')}${box(k)}` +
+      `${brk}<span class="stops" id="stops"></span>`;
+    $('#taskHelp').textContent = `Skákej po kulatých číslech: nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} jen tolik, abys byl na celé desítce nebo stovce.`;
   } else if (t.mode === 'word') {
     html = `${op('=')}${box(0)}`;
     $('#taskHelp').textContent = '';
@@ -638,6 +650,7 @@ function renderTask() {
   } else story.hidden = true;
   $('#task').innerHTML = html;
   $('#task').classList.toggle('long', !!t.rozklad);
+  $('#task').classList.toggle('longer', t.rozklad === 'jump' && t.jumps.length > 3);
   $$('#task .box').forEach(b => b.addEventListener('click', () => {
     if (G.phase !== 'answer' || G.locked[+b.dataset.i]) return;
     G.active = +b.dataset.i; updateBoxes();
@@ -655,7 +668,18 @@ function updateBoxes() {
   });
   // Mezikrok rozkladu: 43 − 3 − 5 → „40 − 5“ dopočítané z toho, co dítě napsalo
   const t = cur();
-  if (t.rozklad) {
+  if (t.rozklad === 'jump') {
+    // zastávky: 275 → 280 → 300 → ? (poslední zastávku = výsledek píše dítě)
+    let at = t.a, ok = true;
+    const stops = [`<b>${t.a}</b>`];
+    for (let i = 0; i < t.jumps.length - 1; i++) {
+      const v = G.values[i];
+      if (ok && v) { at = t.op === '+' ? at + +v : at - +v; stops.push(`<b class="filled">${at}</b>`); }
+      else { ok = false; stops.push('<b>…</b>'); }
+    }
+    stops.push('<b>?</b>');
+    $('#stops').innerHTML = stops.join(' → ');
+  } else if (t.rozklad) {
     const v0 = G.values[0], v1 = G.values[1];
     const p2 = $('#autoP2');
     p2.textContent = v1 || '…';
@@ -671,7 +695,8 @@ function updateBoxes() {
 function timeFor(t) {
   const base = S.settings.timeLimit;
   if (!base) return 0;
-  return base * (t.rozklad === 'pv' ? 2 : t.rozklad ? 1.5 : 1) * (t.mode === 'word' ? 2 : 1) * 1000;
+  const k = t.rozklad === 'jump' ? Math.max(2, t.expected.length / 2) : t.rozklad === 'pv' ? 2 : t.rozklad ? 1.5 : 1;
+  return base * k * (t.mode === 'word' ? 2 : 1) * 1000;
 }
 
 function startTimer() {

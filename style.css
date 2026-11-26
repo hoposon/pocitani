@@ -69,6 +69,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .speak { position: absolute; right: 8px; top: 8px; font-size: 1.6rem; }
 .task { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; font-size: clamp(2.4rem, 10vw, 4.4rem); font-weight: 800; margin: 10px 0; }
 .task.long { font-size: clamp(1.9rem, 6.5vw, 3.4rem); }
+.task.longer { font-size: clamp(1.6rem, 5.2vw, 3rem); gap: 6px 7px; }
+.task .stops { font-size: .5em; font-weight: 700; color: var(--muted); }
+.task .stops b { font-weight: 800; }
+.task .stops .filled { color: var(--blue); }
 .task .brk { flex-basis: 100%; height: 0; }
 .auto { min-width: 1.2em; padding: 0 .15em; border-radius: 12px; border: 3px dashed #d8cbaa; color: #b3a684; }
 .auto.filled { border-color: transparent; color: var(--blue); animation: pop .35s; }
