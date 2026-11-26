@@ -274,7 +274,28 @@ function genMul(mode = 'mul') {
   return Math.random() < 0.5 ? makeTask(mode, '×', a, b) : makeTask(mode, '×', b, a);
 }
 
+const WORD_BANK = window.WORD_BANK || [];
+const bankResult = p => (p.op === '+' ? p.a + p.b : p.op === '-' ? p.a - p.b : p.op === '×' ? p.a * p.b : p.a / p.b);
+
+/** Předgenerované úlohy, které odpovídají nastavení. */
+function bankPool() {
+  const max = S.settings.wordMax;
+  const rows = S.settings.mulRows;
+  return WORD_BANK.map((p, id) => ({ ...p, id })).filter(p => {
+    if (Math.max(p.a, p.b, bankResult(p)) > max) return false;
+    if (p.op === ':' && !S.settings.mulDivision) return false;
+    if (p.op === '×' && !rows.includes(p.a) && !rows.includes(p.b)) return false;
+    if (p.op === ':' && !rows.includes(p.b)) return false;
+    return true;
+  });
+}
+
 function genWord() {
+  const pool = bankPool();
+  if (pool.length && Math.random() < 0.7) {
+    const p = pick(pool);
+    return makeTask('word', p.op, p.a, p.b, { bank: p.id, key: `wb${p.id}` });
+  }
   const max = S.settings.wordMax;
   const kind = Math.random();
   let t;
@@ -291,6 +312,7 @@ function genWord() {
 }
 
 function storyText(t) {
+  if (t.bank != null && WORD_BANK[t.bank]) return WORD_BANK[t.bank].t.replace(/\{N\}/g, S.settings.name || 'Hugo');
   return WORD_TEMPLATES[t.op][t.tpl](t.a, t.b, THINGS[t.thing], S.settings.name || 'Hugo');
 }
 
@@ -703,7 +725,7 @@ function record(score) {
   S.stats.tasks++;
   if (score === 2) S.stats.first++; else if (score === 1) S.stats.second++; else S.stats.failed++;
   // fronta k opakování
-  const raw = { mode: t.mode, op: t.op, a: t.a, b: t.b, result: t.result, key: t.key, tpl: t.tpl, thing: t.thing };
+  const raw = { mode: t.mode, op: t.op, a: t.a, b: t.b, result: t.result, key: t.key, tpl: t.tpl, thing: t.thing, bank: t.bank };
   const m = S.missed.find(x => x.task.key === t.key);
   if (score === 2) {
     if (m && --m.n <= 0) S.missed = S.missed.filter(x => x !== m);

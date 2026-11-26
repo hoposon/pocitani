@@ -18,6 +18,18 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé.
 - Chybné příklady se vracejí v dalších kolech, dokud je nespočítá napoprvé.
 
+## Slovní úlohy
+
+Asi 70 % slovních úloh pochází z předgenerované banky v [word-problems.js](word-problems.js),
+zbytek ze šablon v `app.js`. Banka se filtruje podle nastavení (rozsah čísel, řádky násobilky, dělení).
+Novou úlohu stačí připsat na konec souboru (`{N}` = jméno dítěte) a ověřit:
+
+```bash
+node tools/check-word-problems.js
+```
+
+Žádné AI API za běhu, takže na veřejné stránce není žádný klíč.
+
 ## Pro rodiče
 
 Ozubené kolečko vpravo nahoře, odemyká se příkladem typu 17 × 13. Najdeš tam:
