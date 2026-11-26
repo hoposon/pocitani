@@ -140,6 +140,7 @@ const DEFAULT_SETTINGS = {
   sound: true,
   desitkaMax: 100,
   rozklad: true,
+  rozkladAddSub: true,
   addSubMax: 500,
   mulRows: [2, 3, 4, 5, 6, 7, 8, 9, 10],
   mulDivision: false,
@@ -230,6 +231,14 @@ function splitTen(t) {
     return { p1: u, p2: t.b - u, mid: t.a - u };
   }
   return null;
+}
+
+/** Rozklad druhého čísla na „desítky (a stovky)“ + jednotky: 38 → 30 + 8, 147 → 140 + 7. */
+function splitPlace(t) {
+  if (t.op !== '+' && t.op !== '-') return null;
+  const u = t.b % 10, big = t.b - u;
+  if (t.b < 10 || u === 0) return null;
+  return { big, u, mid: t.op === '+' ? t.a + big : t.a - big };
 }
 
 function genDesitka(max = S.settings.desitkaMax) {
@@ -330,9 +339,16 @@ function genForMode(mode) {
 
 function prepare(raw) {
   const t = { ...raw, expected: [raw.result], rozklad: false };
-  if (t.mode === 'desitka' && S.settings.rozklad) {
-    const sp = splitTen(t);
-    if (sp) { t.rozklad = true; t.expected = [sp.p1, sp.p2, t.result]; }
+  const wants = (t.mode === 'desitka' && S.settings.rozklad) || (t.mode === 'addsub' && S.settings.rozkladAddSub);
+  if (!wants) return t;
+  const sp = splitTen(t);
+  if (sp) {
+    // přes desítku: 43 − 8 = 43 − [3] − [5] = 40 − 5 = [35]
+    t.rozklad = 'ten'; t.expected = [sp.p1, sp.p2, t.result];
+  } else if (t.mode === 'addsub') {
+    const pv = splitPlace(t);
+    // desítky a jednotky: 247 + 38 = 247 + [30] + [8] = [277] + 8 = [285]
+    if (pv) { t.rozklad = 'pv'; t.expected = [pv.big, pv.u, pv.mid, t.result]; }
   }
   return t;
 }
@@ -415,7 +431,8 @@ function explain(t) {
     if (sp) return L.concat(explainCrossing(t, sp));
     const o = OPS[t.op];
     const h = Math.floor(t.b / 100) * 100, d = Math.floor((t.b % 100) / 10) * 10, u = t.b % 10;
-    const parts = [h, d, u].filter(Boolean);
+    // stejný rozklad jako v okénkách: 38 → 30 + 8, 147 → 140 + 7 (kulatá čísla po stovkách a desítkách)
+    const parts = t.b >= 10 && u ? [t.b - u, u] : [h, d, u].filter(Boolean);
     if (parts.length > 1) {
       L.push(`Číslo <b>${t.b}</b> rozdělíme na ${parts.join(' + ')}.`);
       let cur = t.a;
@@ -451,7 +468,12 @@ function hint(t) {
   const sp = splitTen(t);
   if (sp && t.op === '+') return `💡 Kolik chybí od ${t.a} do ${sp.mid}? Pak přičti zbytek.`;
   if (sp && t.op === '-') return `💡 Nejdřív odečti ${sp.p1}, ať jsi na ${sp.mid}. Pak odečti zbytek.`;
-  if (t.op === '+' || t.op === '-') return t.b >= 10 ? '💡 Rozděl druhé číslo na stovky, desítky a jednotky.' : '💡 Podívej se na jednotky.';
+  const pv = splitPlace(t);
+  if (pv) {
+    const verb = t.op === '+' ? 'přičti' : 'odečti';
+    return `💡 ${t.b} = ${pv.big} + ${pv.u}. Nejdřív ${verb} ${pv.big}: ${t.a} ${OPS[t.op]} ${pv.big} = ? Potom ${verb} ${pv.u}.`;
+  }
+  if (t.op === '+' || t.op === '-') return t.b >= 10 ? '💡 Počítej jen se stovkami a desítkami, jednotky se nemění.' : '💡 Podívej se na jednotky.';
   if (t.op === '×') {
     const m = Math.min(t.a, t.b), n = Math.max(t.a, t.b);
     return m >= 6 && n < 10 ? `💡 Zkus 5 × ${n} a přidej ještě ${m - 5} × ${n}.` : `💡 Sčítej ${n} pořád dokola (${m}×).`;
@@ -529,11 +551,16 @@ function renderTask() {
   const o = OPS[t.op];
   const n = v => `<span class="n">${v}</span>`, op = v => `<span class="op">${v}</span>`;
   let html;
-  if (t.rozklad) {
-    const brk = '<span class="brk"></span>';
+  const brk = '<span class="brk"></span>';
+  const auto = id => `<span class="auto" id="${id}">…</span>`;
+  if (t.rozklad === 'ten') {
     html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${brk}` +
-      `${op('=')}<span class="auto" id="autoMid">…</span>${op(o)}<span class="auto" id="autoP2">…</span>${op('=')}${box(2)}`;
+      `${op('=')}${auto('autoMid')}${op(o)}${auto('autoP2')}${op('=')}${box(2)}`;
     $('#taskHelp').textContent = t.op === '+' ? 'Doplň do desítky, pak přičti zbytek.' : 'Odečti do desítky, pak odečti zbytek.';
+  } else if (t.rozklad === 'pv') {
+    html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${brk}` +
+      `${op('=')}${box(2)}${op(o)}${auto('autoP2')}${op('=')}${box(3)}`;
+    $('#taskHelp').textContent = `Rozděl ${t.b} na desítky a jednotky. Nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} desítky, pak jednotky.`;
   } else if (t.mode === 'word') {
     html = `${op('=')}${box(0)}`;
     $('#taskHelp').textContent = '';
@@ -549,7 +576,7 @@ function renderTask() {
     $('.speak', story).onclick = () => speak(text);
   } else story.hidden = true;
   $('#task').innerHTML = html;
-  $('#task').classList.toggle('long', t.rozklad);
+  $('#task').classList.toggle('long', !!t.rozklad);
   $$('#task .box').forEach(b => b.addEventListener('click', () => {
     if (G.phase !== 'answer' || G.locked[+b.dataset.i]) return;
     G.active = +b.dataset.i; updateBoxes();
@@ -569,18 +596,21 @@ function updateBoxes() {
   const t = cur();
   if (t.rozklad) {
     const v0 = G.values[0], v1 = G.values[1];
-    const mid = $('#autoMid'), p2 = $('#autoP2');
-    mid.textContent = v0 ? (t.op === '+' ? t.a + +v0 : t.a - +v0) : '…';
+    const p2 = $('#autoP2');
     p2.textContent = v1 || '…';
-    mid.classList.toggle('filled', !!v0);
     p2.classList.toggle('filled', !!v1);
+    const mid = $('#autoMid'); // jen u přes desítku; u desítek a jednotek mezivýsledek píše dítě
+    if (mid) {
+      mid.textContent = v0 ? (t.op === '+' ? t.a + +v0 : t.a - +v0) : '…';
+      mid.classList.toggle('filled', !!v0);
+    }
   }
 }
 
 function timeFor(t) {
   const base = S.settings.timeLimit;
   if (!base) return 0;
-  return base * (t.rozklad ? 1.5 : 1) * (t.mode === 'word' ? 2 : 1) * 1000;
+  return base * (t.rozklad === 'pv' ? 2 : t.rozklad ? 1.5 : 1) * (t.mode === 'word' ? 2 : 1) * 1000;
 }
 
 function startTimer() {
@@ -1059,6 +1089,7 @@ function openSettings() {
   f.sound.checked = s.sound;
   f.desitkaMax.value = String(s.desitkaMax);
   f.rozklad.checked = s.rozklad;
+  f.rozkladAddSub.checked = s.rozkladAddSub;
   f.addSubMax.value = s.addSubMax;
   f.mulDivision.checked = s.mulDivision;
   f.wordMax.value = s.wordMax;
@@ -1104,6 +1135,7 @@ function saveSettings(e) {
     sound: f.sound.checked,
     desitkaMax: +f.desitkaMax.value,
     rozklad: f.rozklad.checked,
+    rozkladAddSub: f.rozkladAddSub.checked,
     addSubMax: clamp(f.addSubMax.value, 20, 1000, 500),
     mulRows: rows.length ? rows : DEFAULT_SETTINGS.mulRows,
     mulDivision: f.mulDivision.checked,
