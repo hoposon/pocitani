@@ -103,10 +103,14 @@ const THINGS = [
   ['nálepku', 'nálepky', 'nálepek'], ['kaštan', 'kaštany', 'kaštanů'], ['pastelku', 'pastelky', 'pastelek'],
   ['šišku', 'šišky', 'šišek'],
 ];
+// Které předměty se hodí ke které šabloně (koupit / nasbírat); null = jakékoli.
+const BUYABLE = [0, 1, 2, 3, 4, 5, 6, 8];   // kuličky, autíčka, bonbony, kartičky, jablka, kostičky, nálepky, pastelky
+const COLLECTABLE = [4, 7, 9];              // jablka, kaštany, šišky
+const TEMPLATE_THINGS = { '+': [null, BUYABLE, COLLECTABLE, null], '×': [null, BUYABLE, null, null] };
 const num = (n, forms) => `${n} ${plural(n, forms)}`;
 const WORD_TEMPLATES = {
   '+': [
-    (a, b, t, N) => `${N} má ${num(a, t)}. Od táty dostal ještě ${num(b, t)}. Kolik ${t[2]} má ${N} teď?`,
+    (a, b, t, N) => `${N} měl ${num(a, t)}. Od táty dostal ještě ${num(b, t)}. Kolik ${t[2]} má ${N} teď?`,
     (a, b, t) => `Máma koupila ${num(a, t)} a táta přinesl ještě ${num(b, t)}. Kolik ${t[2]} mají dohromady?`,
     (a, b, t, N) => `${N} ráno nasbíral ${num(a, t)} a odpoledne ještě ${num(b, t)}. Kolik ${t[2]} nasbíral celkem?`,
     (a, b, t, N) => `Kamarád má ${num(a, t)} a ${N} ${num(b, t)}. Kolik ${t[2]} mají spolu?`,
@@ -114,7 +118,7 @@ const WORD_TEMPLATES = {
   '-': [
     (a, b, t, N) => `${N} měl ${num(a, t)}. ${b} jich dal kamarádovi. Kolik ${t[2]} mu zůstalo?`,
     (a, b, t, N) => `${N} měl ${num(a, t)}. Cestou jich ${b} ztratil. Kolik ${t[2]} mu zůstalo?`,
-    (a, b, t, N) => `V krabici bylo schováno celkem ${a}. ${N} jich ${b} vyndal. Kolik jich v krabici zůstalo?`,
+    (a, b, t, N) => `V krabici bylo schováno ${a} ${t[2]}. ${N} jich ${b} vyndal. Kolik ${t[2]} v krabici zůstalo?`,
     (a, b, t, N) => `${N} potřebuje ${num(a, t)}. Zatím má ${num(b, t)}. Kolik ${t[2]} mu ještě chybí?`,
   ],
   '×': [
@@ -128,7 +132,7 @@ const WORD_TEMPLATES = {
     (a, b, t, N) => `${N} má ${num(a, t)} a do každé krabičky dá ${num(b, t)}. Kolik krabiček zaplní?`,
   ],
 };
-// Šablona „V krabici bylo schováno celkem a“ potřebuje a ≥ 5 kvůli gramatice – jinak se přeskočí.
+// Šablona „V krabici bylo schováno a …“ potřebuje a ≥ 5 kvůli gramatice („bylo 5 kuliček“) – jinak se přeskočí.
 
 /* ---------- stav ---------- */
 const STORE_KEY = 'hugo-pocitani-v1';
@@ -312,12 +316,17 @@ function genWord() {
   else if (kind < 0.65) t = genAddSub(Math.min(max, S.settings.addSubMax));
   else {
     t = genMul();
-    if (t.op === '×' && (t.a === 1 || t.b === 1)) t = makeTask('mul', '×', t.a + 1, t.b + 1 > 10 ? 2 : t.b + 1);
+    // „krát 1“ a „děleno 1“ dávají ve slovní úloze nesmysl (1 krabička, mezi 1 kamaráda)
+    let guard = 0;
+    while ((t.a === 1 || t.b === 1) && guard++ < 50) t = genMul();
+    if (t.a === 1 || t.b === 1) t = makeTask('mul', '×', 3, 4);
   }
   const ops = WORD_TEMPLATES[t.op];
   let tplIdx;
   do { tplIdx = rnd(0, ops.length - 1); } while (t.op === '-' && tplIdx === 2 && t.a < 5);
-  return makeTask('word', t.op, t.a, t.b, { tpl: tplIdx, thing: rnd(0, THINGS.length - 1), key: `w${t.a}${t.op}${t.b}` });
+  const allowed = (TEMPLATE_THINGS[t.op] || [])[tplIdx];
+  const thing = allowed ? pick(allowed) : rnd(0, THINGS.length - 1);
+  return makeTask('word', t.op, t.a, t.b, { tpl: tplIdx, thing, key: `w${t.a}${t.op}${t.b}` });
 }
 
 function storyText(t) {
@@ -414,49 +423,95 @@ function explainMul(a, b, res) {
   if (a !== m) L.push(`Pořadí nevadí: ${a} × ${b} je totéž jako ${m} × ${n}.`);
   if (m === 1) L.push(`Krát jedna se číslo nemění: <b>${a} × ${b} = ${res}</b>`);
   else if (n === 10) L.push(`Krát deset = přidáme nulu: <b>${m} × 10 = ${m * 10}</b>`);
-  else if (m <= 5) L.push(`${m} × ${n} je ${m}krát ${n}: <b>${Array(m).fill(n).join(' + ')} = ${res}</b>`);
-  else {
-    L.push(`Rozdělíme ${m} na 5 a ${m - 5}:`);
-    L.push(`5 × ${n} = ${5 * n} &nbsp;a&nbsp; ${m - 5} × ${n} = ${(m - 5) * n}`);
+  else if (m === 2) L.push(`Dvakrát ${n} je ${n} + ${n} = <b>${res}</b>`);
+  else if (m <= 4) {
+    L.push(`${m} × ${n} je ${m}krát ${n}: <b>${Array(m).fill(n).join(' + ')} = ${res}</b>`);
+    if (m === 4) L.push(`<span class="alt">Nebo dvakrát zdvojnásobíme: ${n} + ${n} = ${2 * n} a ${2 * n} + ${2 * n} = ${res}</span>`);
+  } else if (m === 5) {
+    L.push(`5 × ${n} je polovina z 10 × ${n} = ${10 * n}. <b>Polovina z ${10 * n} je ${res}.</b>`);
+    L.push(`<span class="alt">Nebo sčítáním: ${Array(5).fill(n).join(' + ')} = ${res}</span>`);
+  } else if (n === 9) {
+    L.push(`${m} × 9 je skoro ${m} × 10, jen o jedno ${m} méně:`);
+    L.push(`<b>${m} × 10 − ${m} = ${10 * m} − ${m} = ${res}</b>`);
+  } else {
+    L.push(`Rozdělíme ${m} na 5 a ${m - 5}: 5 × ${n} = ${5 * n} a ${m - 5} × ${n} = ${(m - 5) * n}`);
     L.push(`<b>${5 * n} + ${(m - 5) * n} = ${res}</b>`);
   }
+  if (n === 9 && m >= 3 && m <= 5) L.push(`<span class="alt">Nebo: ${m} × 10 − ${m} = ${10 * m} − ${m} = ${res}</span>`);
+  return L;
+}
+
+/** Přechod přes stovku, který by „po částech“ byl těžký (275 + 95, 410 − 25, 316 − 40). */
+function needsJump(t) {
+  if ((t.op !== '+' && t.op !== '-') || t.b < 10 || t.b % 100 === 0) return false;
+  const a2 = t.a % 100, b2 = t.b % 100;
+  return t.op === '+' ? a2 + b2 >= 100 : a2 < b2;
+}
+
+/** Skoky po kulatých číslech: 275 + 95 → 275 + 5 = 280, 280 + 20 = 300, 300 + 70 = 370. */
+function jumpSteps(t) {
+  if (!needsJump(t)) return null;
+  const plus = t.op === '+';
+  const round = t.b % 10 === 0; // u kulatého čísla jednotky necháme být (316 − 40: 316 → 306 → 276)
+  let cur = t.a, rem = t.b;
+  const steps = [];
+  const go = d => { const to = plus ? cur + d : cur - d; steps.push([cur, d, to]); cur = to; rem -= d; };
+  if (!round && cur % 10) { const d = plus ? 10 - cur % 10 : cur % 10; if (d <= rem) go(d); }
+  const tens = cur % 100 - (round ? cur % 10 : 0);
+  if (tens > 0) { const d = plus ? 100 - tens : tens; if (d <= rem) go(d); }
+  if (rem > 0) {
+    // od kulaté stovky se přičítá snadno (300 + 70, 300 + 170); odčítá se po stovkách, desítkách a jednotkách
+    if (plus) go(rem);
+    else [Math.floor(rem / 100) * 100, Math.floor(rem % 100 / 10) * 10, rem % 10].filter(Boolean).forEach(go);
+  }
+  return steps;
+}
+
+function explainAddSub(t) {
+  const L = [];
+  const o = OPS[t.op], plus = t.op === '+', verb = plus ? 'přičteme' : 'odečteme';
+  const sp = splitTen(t);
+  if (sp) return explainCrossing(t, sp);
+  const pv = splitPlace(t);
+  const js = jumpSteps(t);
+  if (js && js.length > 1) {
+    L.push(`Skáčeme po kulatých číslech: <b>${[t.a, ...js.map(s => s[2])].join(' → ')}</b>`);
+    for (const [from, d, to] of js) L.push(`${from} ${o} ${d} = <b>${to}</b>`);
+    L.push(`<span class="chain">${t.a} ${o} ${t.b} = ${t.a} ${o} ${js.map(s => s[1]).join(` ${o} `)} = ${t.result}</span>`);
+    const same = pv && js.length === 2 && js[0][1] === pv.big && js[1][1] === pv.u;
+    if (pv && !same) L.push(`<span class="alt">Nebo po částech, jako v okénkách: ${t.a} ${o} ${pv.big} ${o} ${pv.u} = ${pv.mid} ${o} ${pv.u} = ${t.result}</span>`);
+    return L;
+  }
+  if (pv) {
+    L.push(`Číslo <b>${t.b}</b> rozdělíme na <b>${pv.big}</b> a <b>${pv.u}</b>.`);
+    L.push(`Nejdřív ${verb} ${pv.big}: ${t.a} ${o} ${pv.big} = <b>${pv.mid}</b>`);
+    const inner = splitTen({ a: pv.mid, b: pv.u, op: t.op });
+    L.push(`Pak ${verb} ${pv.u}: ${pv.mid} ${o} ${pv.u} = <b>${t.result}</b>` +
+      (inner ? ` <small>(přes desítku: ${pv.mid} ${o} ${inner.p1} ${o} ${inner.p2} = ${inner.mid} ${o} ${inner.p2})</small>` : ''));
+    L.push(`<span class="chain">${t.a} ${o} ${t.b} = ${t.a} ${o} ${pv.big} ${o} ${pv.u} = ${pv.mid} ${o} ${pv.u} = ${t.result}</span>`);
+    return L;
+  }
+  if (t.b < 10) {
+    const u = t.a % 10, ur = plus ? u + t.b : u - t.b;
+    if (ur === 10) L.push(`${u} + ${t.b} = 10, takže doplníme přesně do desítky.`);
+    else if (ur === 0) L.push(`${u} − ${t.b} = 0, jednotky zmizí a zůstanou celé desítky.`);
+    else L.push(`Stačí počítat jednotky: ${u} ${o} ${t.b} = ${ur}. Desítky se nemění.`);
+  } else if (t.b % 100 === 0) {
+    const hs = t.b / 100;
+    L.push(`${plus ? 'Přičítáme' : 'Odečítáme'} jen ${hs} ${plural(hs, ['stovku', 'stovky', 'stovek'])}, desítky a jednotky zůstanou stejné.`);
+  } else {
+    const ta = Math.floor(t.a / 10), tb = t.b / 10, tr = plus ? ta + tb : ta - tb;
+    L.push(`Počítáme v desítkách: ${ta} ${o} ${tb} = ${tr} ${plural(tr, ['desítka', 'desítky', 'desítek'])}.` +
+      (t.a % 10 ? ` Jednotky (${t.a % 10}) zůstanou.` : ''));
+  }
+  L.push(`<b>${t.a} ${o} ${t.b} = ${t.result}</b>`);
   return L;
 }
 
 function explain(t) {
   const L = [];
   if (t.mode === 'word') L.push(`Počítáme: <b>${t.a} ${OPS[t.op]} ${t.b} = ${t.result}</b>`);
-  if (t.op === '+' || t.op === '-') {
-    const sp = splitTen(t);
-    if (sp) return L.concat(explainCrossing(t, sp));
-    const o = OPS[t.op];
-    const h = Math.floor(t.b / 100) * 100, d = Math.floor((t.b % 100) / 10) * 10, u = t.b % 10;
-    // stejný rozklad jako v okénkách: 38 → 30 + 8, 147 → 140 + 7 (kulatá čísla po stovkách a desítkách)
-    const parts = t.b >= 10 && u ? [t.b - u, u] : [h, d, u].filter(Boolean);
-    if (parts.length > 1) {
-      L.push(`Číslo <b>${t.b}</b> rozdělíme na ${parts.join(' + ')}.`);
-      let cur = t.a;
-      for (const p of parts) {
-        const next = t.op === '+' ? cur + p : cur - p;
-        let line = `${cur} ${o} ${p} = <b>${next}</b>`;
-        const inner = splitTen({ a: cur, b: p, op: t.op });
-        if (inner) line += ` <small>(přes desítku: ${cur} ${o} ${inner.p1} ${o} ${inner.p2})</small>`;
-        L.push(line);
-        cur = next;
-      }
-      L.push(`<span class="chain">${t.a} ${o} ${t.b} = ${t.result}</span>`);
-    } else if (t.b < 10) {
-      L.push(`Stačí počítat jednotky: ${t.a % 10} ${o} ${t.b} = ${t.op === '+' ? t.a % 10 + t.b : t.a % 10 - t.b}`);
-      L.push(`<b>${t.a} ${o} ${t.b} = ${t.result}</b>`);
-    } else if (t.b % 100 === 0) {
-      L.push(`Měníme jen stovky – desítky a jednotky zůstanou stejné.`);
-      L.push(`<b>${t.a} ${o} ${t.b} = ${t.result}</b>`);
-    } else {
-      L.push(`Měníme jen desítky – jednotky zůstanou stejné.`);
-      L.push(`<b>${t.a} ${o} ${t.b} = ${t.result}</b>`);
-    }
-    return L;
-  }
+  if (t.op === '+' || t.op === '-') return L.concat(explainAddSub(t));
   if (t.op === '×') return L.concat(explainMul(t.a, t.b, t.result));
   // dělení
   L.push(`Hledáme, kolikrát se ${t.b} vejde do ${t.a}.`);
@@ -469,14 +524,20 @@ function hint(t) {
   if (sp && t.op === '+') return `💡 Kolik chybí od ${t.a} do ${sp.mid}? Pak přičti zbytek.`;
   if (sp && t.op === '-') return `💡 Nejdřív odečti ${sp.p1}, ať jsi na ${sp.mid}. Pak odečti zbytek.`;
   const pv = splitPlace(t);
-  if (pv) {
-    const verb = t.op === '+' ? 'přičti' : 'odečti';
+  const verb = t.op === '+' ? 'přičti' : 'odečti';
+  if (t.rozklad === 'pv') {
     return `💡 ${t.b} = ${pv.big} + ${pv.u}. Nejdřív ${verb} ${pv.big}: ${t.a} ${OPS[t.op]} ${pv.big} = ? Potom ${verb} ${pv.u}.`;
   }
+  const js = jumpSteps(t);
+  if (js && js.length > 1) return `💡 Skákej po kulatých číslech: ${[t.a, ...js.slice(0, -1).map(s => s[2])].join(' → ')} → ?`;
+  if (pv) return `💡 Rozděl ${t.b} na ${pv.big} a ${pv.u}. Nejdřív ${verb} ${pv.big}.`;
   if (t.op === '+' || t.op === '-') return t.b >= 10 ? '💡 Počítej jen se stovkami a desítkami, jednotky se nemění.' : '💡 Podívej se na jednotky.';
   if (t.op === '×') {
     const m = Math.min(t.a, t.b), n = Math.max(t.a, t.b);
-    return m >= 6 && n < 10 ? `💡 Zkus 5 × ${n} a přidej ještě ${m - 5} × ${n}.` : `💡 Sčítej ${n} pořád dokola (${m}×).`;
+    if (n === 10) return '💡 Krát deset – stačí přidat nulu.';
+    if (n === 9 && m > 1) return `💡 Zkus ${m} × 10 a uber ${m}.`;
+    if (m === 5) return `💡 Zkus 10 × ${n} a vezmi polovinu.`;
+    return m >= 6 ? `💡 Zkus 5 × ${n} a přidej ještě ${m - 5} × ${n}.` : `💡 Sčítej ${n} pořád dokola (${m}×).`;
   }
   return `💡 Které číslo krát ${t.b} dá ${t.a}?`;
 }

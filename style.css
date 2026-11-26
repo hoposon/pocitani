@@ -88,6 +88,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .solution .right { font-size: 2rem; font-weight: 800; text-align: center; color: var(--good); }
 .solution p { margin: 8px 0; }
 .solution .chain { display: block; background: #fff3cd; border-radius: 10px; padding: 8px 12px; font-weight: 800; text-align: center; }
+.solution .alt { display: block; color: var(--muted); font-size: .95em; border-top: 1px dashed #e2d6b8; padding-top: 8px; }
 .solution .btn { display: block; margin: 14px auto 0; }
 .frames { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
 .frame { display: grid; grid-template-columns: repeat(5, 26px); gap: 4px; padding: 6px; border: 3px solid #cdbf9b; border-radius: 10px; }
