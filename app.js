@@ -22,6 +22,14 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '').toUpperCase();
 /** Česká koncovka podle čísla: forms = [1, 2–4, 5+] */
 const plural = (n, forms) => (n === 1 ? forms[0] : n >= 2 && n <= 4 ? forms[1] : forms[2]);
+const minutes = n => `${n} ${plural(n, ['minutu', 'minuty', 'minut'])}`;
+
+/** Odměny, které se sčítají na konto: peníze a minuty. */
+const BANKS = {
+  money: { icon: '🪙', max: 'moneyMax', fmt: n => `${n} Kč`, what: '', where: 'V pokladničce máš teď' },
+  video: { icon: '📺', max: 'videoMax', fmt: minutes, what: ' YouTube', where: 'Na kontě videí máš teď' },
+  game: { icon: '🎮', max: 'gameMax', fmt: minutes, what: ' hraní na tabletu', where: 'Na kontě hraní máš teď' },
+};
 
 /* ---------- data: hesla, nálepky, obrázky ---------- */
 const DEFAULT_WORDS = [
@@ -151,7 +159,9 @@ const DEFAULT_SETTINGS = {
   wordMax: 100,
   wordInMix: true,
   moneyMax: 2,
-  rewards: { money: true, sticker: true, picture: true, voucher: true },
+  videoMax: 15,
+  gameMax: 20,
+  rewards: { money: true, video: true, game: true, sticker: true, picture: true, voucher: true },
   vouchers: DEFAULT_VOUCHERS,
   words: [],
 };
@@ -164,6 +174,10 @@ function loadState() {
     settings: { ...DEFAULT_SETTINGS, ...set, rewards: { ...DEFAULT_SETTINGS.rewards, ...(set.rewards || {}) } },
     money: s.money || 0,
     moneyTotal: s.moneyTotal || 0,
+    video: s.video || 0,
+    videoTotal: s.videoTotal || 0,
+    game: s.game || 0,
+    gameTotal: s.gameTotal || 0,
     stickers: s.stickers || {},
     scenes: s.scenes || {},
     vouchers: s.vouchers || [],
@@ -563,6 +577,8 @@ function show(id) {
 function renderHome() {
   $('#kidName').textContent = S.settings.name || 'Hugo';
   $('#homeMoney').textContent = S.money;
+  $('#homeVideo').textContent = S.video;
+  $('#homeGame').textContent = S.game;
   $('#homeStickers').textContent = Object.keys(S.stickers).length;
   $('#homeVouchers').textContent = S.vouchers.filter(v => !v.used).length;
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
@@ -987,7 +1003,7 @@ function openReward(guessed) {
 function chooseRewardType() {
   const rw = S.settings.rewards;
   const opts = [];
-  if (rw.money && S.settings.moneyMax > 0) opts.push(['money', 1]);
+  for (const k of Object.keys(BANKS)) if (rw[k] && S.settings[BANKS[k].max] > 0) opts.push([k, 1]);
   if (rw.sticker) opts.push(['sticker', 1.3]);
   if (rw.picture) opts.push(['picture', 1]);
   if (rw.voucher && S.settings.vouchers.length) opts.push(['voucher', 0.7]);
@@ -1020,14 +1036,20 @@ function revealReward(got, max) {
   let could = '';
   const perfect = r === 1;
 
-  if (type === 'money') {
-    const mx = S.settings.moneyMax;
+  if (BANKS[type]) {
+    const b = BANKS[type];
+    const mx = S.settings[b.max];
     const earned = Math.round(mx * r);
-    S.money += earned; S.moneyTotal += earned;
-    html = `<div class="big-reward coin-pop">🪙</div>
-      <h3>${earned > 0 ? `Vyhrál jsi <b>${earned} Kč</b>!` : 'Tentokrát 0 Kč 😕'}</h3>
-      <p>V pokladničce máš teď <b>${S.money} Kč</b>.</p>`;
-    if (!perfect) could = `Kdybys všechno spočítal napoprvé, měl bys <b>${mx} Kč</b>.`;
+    S[type] += earned; S[type + 'Total'] += earned;
+    html = `<div class="big-reward coin-pop">${b.icon}</div>
+      <h3>${earned > 0 ? `Vyhrál jsi <b>${b.fmt(earned)}${b.what}</b>!` : 'Tentokrát nic 😕'}</h3>
+      <p>${b.where} <b>${b.fmt(S[type])}</b>.${type === 'money' ? '' : ' Řekni tátovi nebo mámě, až je budeš chtít vybrat.'}</p>`;
+    if (!perfect) {
+      html += `<div class="compare">
+        <div class="cmp-got"><small>Máš</small><b>${b.fmt(earned)}</b></div>
+        <div class="cmp-could"><small>Mohl jsi mít</small><b>${b.fmt(mx)}</b></div></div>`;
+      could = `Kdybys všechno spočítal napoprvé, měl bys <b>${b.fmt(mx)}${b.what}</b>. To je o <b>${b.fmt(mx - earned)} víc</b>!`;
+    }
   }
 
   if (type === 'sticker') {
@@ -1065,7 +1087,7 @@ function revealReward(got, max) {
   }
 
   if (perfect) html = `<div class="perfect">🌟 Všechno napoprvé! Plná odměna! 🌟</div>` + html;
-  if (could) html += `<div class="could">🤔 ${could}</div>`;
+  if (could) html += `<div class="could">🤔 ${could}<br><span>Příště to zkus napoprvé! 💪</span></div>`;
 
   save();
   $('#chest').hidden = true;
@@ -1121,6 +1143,8 @@ function confetti(n) {
 let albumTab = 'stickers';
 function renderAlbum() {
   $('#albumMoney').textContent = S.money;
+  $('#albumVideo').textContent = minutes(S.video);
+  $('#albumGame').textContent = minutes(S.game);
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === albumTab));
   const body = $('#albumBody');
   if (albumTab === 'stickers') {
@@ -1181,7 +1205,11 @@ function openSettings() {
   f.wordMax.value = s.wordMax;
   f.wordInMix.checked = s.wordInMix;
   f.moneyMax.value = s.moneyMax;
+  f.videoMax.value = s.videoMax;
+  f.gameMax.value = s.gameMax;
   f.rw_money.checked = s.rewards.money;
+  f.rw_video.checked = s.rewards.video;
+  f.rw_game.checked = s.rewards.game;
   f.rw_sticker.checked = s.rewards.sticker;
   f.rw_picture.checked = s.rewards.picture;
   f.rw_voucher.checked = s.rewards.voucher;
@@ -1197,6 +1225,10 @@ function openSettings() {
 function renderParentInfo() {
   $('#setMoney').textContent = S.money;
   $('#setMoneyTotal').textContent = S.moneyTotal;
+  $('#setVideo').textContent = minutes(S.video);
+  $('#setVideoTotal').textContent = minutes(S.videoTotal);
+  $('#setGame').textContent = minutes(S.game);
+  $('#setGameTotal').textContent = minutes(S.gameTotal);
   const st = S.stats;
   const pct = st.tasks ? Math.round(100 * st.first / st.tasks) : 0;
   const top = Object.entries(S.errors).sort((a, b) => b[1] - a[1]).slice(0, 12);
@@ -1228,7 +1260,9 @@ function saveSettings(e) {
     wordMax: clamp(f.wordMax.value, 20, 500, 100),
     wordInMix: f.wordInMix.checked,
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
-    rewards: { money: f.rw_money.checked, sticker: f.rw_sticker.checked, picture: f.rw_picture.checked, voucher: f.rw_voucher.checked },
+    videoMax: clamp(f.videoMax.value, 0, 120, 15),
+    gameMax: clamp(f.gameMax.value, 0, 120, 20),
+    rewards: { money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked, picture: f.rw_picture.checked, voucher: f.rw_voucher.checked },
     vouchers: lines(f.vouchers.value),
     words: lines(f.words.value),
   };
@@ -1279,10 +1313,17 @@ $('#gateForm').onsubmit = e => {
   else $('#gateErr').textContent = 'To nesedí.';
 };
 $('#settingsForm').onsubmit = saveSettings;
-$('#btnPayout').onclick = () => {
-  if (!confirm(`Vyplatit ${S.money} Kč a vynulovat pokladničku?`)) return;
-  S.money = 0; save(); renderParentInfo();
-};
+$$('[data-payout]').forEach(btn => {
+  btn.onclick = () => {
+    const k = btn.dataset.payout, b = BANKS[k];
+    if (!S[k]) return;
+    const v = prompt(`Kolik vybral? Na kontě je ${b.fmt(S[k])}.`, S[k]);
+    if (v === null) return;
+    const n = parseInt(v, 10);
+    if (!Number.isFinite(n) || n <= 0) return;
+    S[k] = Math.max(0, S[k] - n); save(); renderParentInfo();
+  };
+});
 $('#btnReset').onclick = () => {
   if (!confirm('Opravdu smazat sbírku, pokladničku, poukázky i statistiky? Nastavení zůstane.')) return;
   const settings = S.settings;

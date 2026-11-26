@@ -12,10 +12,13 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Napoprvé = ⭐⭐ a zlaté písmenko, napodruhé = ⭐ a stříbrné písmenko, nevyšlo = `?` v hesle.
 - Na konci se zadá heslo (chybějící písmenka se dají uhodnout) a otevře se dárek. Druh odměny je náhodný:
   - **peníze** do pokladničky (poměrně k hvězdičkám, max. nastavitelné),
+  - **minuty YouTube** a **minuty hraní na tabletu** na konto (stejně jako peníze; rodič je v nastavení odečte, když je Hugo vybere),
   - **nálepka** do alba (obyčejná / vzácná / zlatá podle výsledku),
   - **tajný obrázek** (políčka za nevyřešené příklady zůstanou zakrytá, celý obrázek jde do alba),
   - **poukázka** (jen za ≥ 80 % hvězdiček).
-- Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé.
+- Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé (u peněz a minut srovnání „Máš / Mohl jsi mít“).
+- Všechno (konto, sbírka, statistika) je jen v `localStorage` prohlížeče na tom zařízení: jiné zařízení nebo
+  smazání dat prohlížeče = začíná se od nuly.
 - Chybné příklady se vracejí v dalších kolech, dokud je nespočítá napoprvé.
 
 ## Slovní úlohy

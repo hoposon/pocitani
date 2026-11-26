@@ -23,6 +23,8 @@
 
   <div class="treasury">
     <button class="chip" data-go="album">💰 <b id="homeMoney">0</b> Kč</button>
+    <button class="chip" data-go="album">📺 <b id="homeVideo">0</b> min</button>
+    <button class="chip" data-go="album">🎮 <b id="homeGame">0</b> min</button>
     <button class="chip" data-go="album">📒 <b id="homeStickers">0</b> nálepek</button>
     <button class="chip" data-go="album">🎟️ <b id="homeVouchers">0</b> poukázek</button>
   </div>
@@ -122,7 +124,9 @@
     <button class="icon-btn" data-go="home" aria-label="Zpět">←</button>
     <h2>Moje sbírka</h2>
   </header>
-  <div class="money-box">💰 V pokladničce: <b id="albumMoney">0</b> Kč</div>
+  <div class="money-box">💰 V pokladničce: <b id="albumMoney">0</b> Kč<br>
+    📺 YouTube: <b id="albumVideo">0 minut</b><br>
+    🎮 Hraní na tabletu: <b id="albumGame">0 minut</b></div>
   <div class="tabs">
     <button class="tab active" data-tab="stickers">Nálepky</button>
     <button class="tab" data-tab="scenes">Obrázky</button>
@@ -201,6 +205,10 @@
       <legend>Odměny</legend>
       <label class="check"><input name="rw_money" type="checkbox"> Peníze do pokladničky</label>
       <label>Maximum za kolo (Kč) <input name="moneyMax" type="number" min="0" max="100"></label>
+      <label class="check"><input name="rw_video" type="checkbox"> Minuty YouTube</label>
+      <label>Maximum za kolo (min) <input name="videoMax" type="number" min="0" max="120"></label>
+      <label class="check"><input name="rw_game" type="checkbox"> Minuty hraní na tabletu</label>
+      <label>Maximum za kolo (min) <input name="gameMax" type="number" min="0" max="120"></label>
       <label class="check"><input name="rw_sticker" type="checkbox"> Nálepky do alba</label>
       <label class="check"><input name="rw_picture" type="checkbox"> Tajný obrázek</label>
       <label class="check"><input name="rw_voucher" type="checkbox"> Poukázky (za ≥ 80 % hvězdiček)</label>
@@ -214,9 +222,13 @@
 
   <div class="settings">
     <fieldset>
-      <legend>Pokladnička</legend>
-      <p>Teď: <b id="setMoney">0</b> Kč · celkem vyděláno: <b id="setMoneyTotal">0</b> Kč</p>
-      <button class="btn" id="btnPayout">Vyplaceno – vynulovat pokladničku</button>
+      <legend>Konto</legend>
+      <p>💰 Teď: <b id="setMoney">0</b> Kč · celkem vyděláno: <b id="setMoneyTotal">0</b> Kč
+        <button class="btn small" type="button" data-payout="money">Vyplatit</button></p>
+      <p>📺 Teď: <b id="setVideo">0</b> · celkem: <b id="setVideoTotal">0</b>
+        <button class="btn small" type="button" data-payout="video">Vybral</button></p>
+      <p>🎮 Teď: <b id="setGame">0</b> · celkem: <b id="setGameTotal">0</b>
+        <button class="btn small" type="button" data-payout="game">Vybral</button></p>
     </fieldset>
     <fieldset>
       <legend>Statistika</legend>
@@ -224,7 +236,7 @@
     </fieldset>
     <fieldset>
       <legend>Data</legend>
-      <button class="btn btn-danger" id="btnReset">Smazat všechno (sbírku, pokladničku, statistiky)</button>
+      <button class="btn btn-danger" id="btnReset">Smazat všechno (sbírku, konto, statistiky)</button>
     </fieldset>
   </div>
 </section>

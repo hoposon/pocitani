@@ -139,7 +139,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .big-reward { font-size: 7rem; }
 .coin-pop { animation: coin 1s; }
 .perfect { background: linear-gradient(90deg, #ffd166, #ffb703); border-radius: 14px; padding: 10px; font-weight: 800; font-size: 1.3rem; }
-.could { margin-top: 16px; background: #eef6fb; border: 2px dashed var(--blue); border-radius: 14px; padding: 12px; font-size: 1.15rem; }
+.could { margin-top: 16px; background: #fff1e0; border: 3px dashed var(--accent-2); border-radius: 14px; padding: 14px; font-size: 1.3rem; font-weight: 600; }
+.could span { display: inline-block; margin-top: 6px; color: var(--accent-2); font-weight: 800; }
+.compare { display: flex; gap: 12px; justify-content: center; margin: 14px 0 0; }
+.compare > div { flex: 1; max-width: 220px; border-radius: 14px; padding: 10px; display: grid; gap: 2px; box-shadow: var(--shadow); }
+.compare small { font-size: .95rem; color: var(--muted); font-weight: 700; }
+.compare b { font-size: 1.8rem; }
+.cmp-got { background: var(--card); }
+.cmp-could { background: linear-gradient(135deg, #ffd166, #ffb703); }
+.cmp-could small { color: #6a4a00; }
 .reward-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
 
 .sticker { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 8px; display: grid; place-items: center; gap: 2px; }
