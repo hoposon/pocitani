@@ -530,7 +530,9 @@ function renderTask() {
   const n = v => `<span class="n">${v}</span>`, op = v => `<span class="op">${v}</span>`;
   let html;
   if (t.rozklad) {
-    html = `${n(t.a)}${op(o)}${n(t.b)}${op('=')}<span class="brk"></span>${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${op('=')}${box(2)}`;
+    const brk = '<span class="brk"></span>';
+    html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}${op(o)}${box(0)}${op(o)}${box(1)}${brk}` +
+      `${op('=')}<span class="auto" id="autoMid">…</span>${op(o)}<span class="auto" id="autoP2">…</span>${op('=')}${box(2)}`;
     $('#taskHelp').textContent = t.op === '+' ? 'Doplň do desítky, pak přičti zbytek.' : 'Odečti do desítky, pak odečti zbytek.';
   } else if (t.mode === 'word') {
     html = `${op('=')}${box(0)}`;
@@ -563,6 +565,16 @@ function updateBoxes() {
     b.classList.toggle('active', G.phase === 'answer' && i === G.active && !G.locked[i]);
     b.classList.toggle('locked', !!G.locked[i]);
   });
+  // Mezikrok rozkladu: 43 − 3 − 5 → „40 − 5“ dopočítané z toho, co dítě napsalo
+  const t = cur();
+  if (t.rozklad) {
+    const v0 = G.values[0], v1 = G.values[1];
+    const mid = $('#autoMid'), p2 = $('#autoP2');
+    mid.textContent = v0 ? (t.op === '+' ? t.a + +v0 : t.a - +v0) : '…';
+    p2.textContent = v1 || '…';
+    mid.classList.toggle('filled', !!v0);
+    p2.classList.toggle('filled', !!v1);
+  }
 }
 
 function timeFor(t) {

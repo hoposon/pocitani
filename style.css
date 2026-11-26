@@ -70,7 +70,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .task { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; font-size: clamp(2.4rem, 10vw, 4.4rem); font-weight: 800; margin: 10px 0; }
 .task.long { font-size: clamp(1.9rem, 6.5vw, 3.4rem); }
 .task .brk { flex-basis: 100%; height: 0; }
-@media (min-width: 760px) { .task .brk { display: none; } }
+.auto { min-width: 1.2em; padding: 0 .15em; border-radius: 12px; border: 3px dashed #d8cbaa; color: #b3a684; }
+.auto.filled { border-color: transparent; color: var(--blue); animation: pop .35s; }
 .task .op { color: var(--muted); }
 .box { min-width: 1.8em; height: 1.35em; padding: 0 .15em; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 4px #e2d6b8; display: inline-grid; place-items: center; cursor: pointer; }
 .box.active { box-shadow: inset 0 0 0 5px var(--blue); animation: pulse 1.2s infinite; }
