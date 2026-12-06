@@ -23,11 +23,13 @@
 
   <div class="treasury">
     <button class="chip" data-go="album">💰 <b id="homeMoney">0</b> Kč</button>
-    <button class="chip" data-go="album">📺 <b id="homeVideo">0</b> min</button>
-    <button class="chip" data-go="album">🎮 <b id="homeGame">0</b> min</button>
+    <button class="chip" data-go="album">📺 <b id="homeVideo">0 s</b></button>
+    <button class="chip" data-go="album">🎮 <b id="homeGame">0 s</b></button>
     <button class="chip" data-go="album">📒 <b id="homeStickers">0</b> nálepek</button>
     <button class="chip" data-go="album">🎟️ <b id="homeVouchers">0</b> poukázek</button>
   </div>
+
+  <div class="streak" id="streak"></div>
 
   <p class="lead">Každý správný příklad ti dá <b>písmenko tajného hesla</b>. Heslo otevře <b>odměnu</b> 🎁</p>
 
@@ -205,15 +207,37 @@
       <legend>Odměny</legend>
       <label class="check"><input name="rw_money" type="checkbox"> Peníze do pokladničky</label>
       <label>Maximum za kolo (Kč) <input name="moneyMax" type="number" min="0" max="100"></label>
-      <label class="check"><input name="rw_video" type="checkbox"> Minuty YouTube</label>
-      <label>Maximum za kolo (min) <input name="videoMax" type="number" min="0" max="120"></label>
-      <label class="check"><input name="rw_game" type="checkbox"> Minuty hraní na tabletu</label>
-      <label>Maximum za kolo (min) <input name="gameMax" type="number" min="0" max="120"></label>
+      <label class="check"><input name="rw_video" type="checkbox"> Čas na YouTube</label>
+      <label>Maximum za kolo (minuty, např. 1 nebo 0,5) <input name="videoMax" type="number" min="0" max="60" step="0.25"></label>
+      <label class="check"><input name="rw_game" type="checkbox"> Čas na hraní na tabletu</label>
+      <label>Maximum za kolo (minuty, např. 1 nebo 0,5) <input name="gameMax" type="number" min="0" max="60" step="0.25"></label>
       <label class="check"><input name="rw_sticker" type="checkbox"> Nálepky do alba</label>
       <label class="check"><input name="rw_picture" type="checkbox"> Tajný obrázek</label>
+      <label class="check"><input name="rw_puzzle" type="checkbox"> Skládačka (dílky obrázku sbírané přes víc kol)</label>
+      <label class="check"><input name="rw_riddle" type="checkbox"> Hádanky</label>
       <label class="check"><input name="rw_voucher" type="checkbox"> Poukázky (za ≥ 80 % hvězdiček)</label>
       <label>Poukázky (jedna na řádek) <textarea name="vouchers" rows="5"></textarea></label>
       <label>Vlastní hesla (jedno na řádek, prázdné = výchozí) <textarea name="words" rows="3"></textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Velký cíl</legend>
+      <p class="note">Všechny hvězdičky ze všech kol se sbírají do jedné větší odměny. Po splnění dostane poukázku a sbírá se znovu.</p>
+      <label>Co to bude (prázdné = vypnuto) <input name="goalText" type="text" placeholder="např. Výlet do ZOO"></label>
+      <label>Kolik hvězdiček je potřeba <input name="goalStars" type="number" min="10" max="5000" step="10"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Záloha a přehled v Google Tabulce</legend>
+      <p class="note">Po každém kole se výsledek a odměna zapíšou do tvé Google Tabulky a uloží se tam i záloha všech dat.
+        Návod je v <a href="https://github.com/hoposon/pocitani#záloha-a-přehled-v-google-tabulce" target="_blank" rel="noopener">README</a>.</p>
+      <label>Adresa webové aplikace (…/exec) <input name="syncUrl" type="text" autocomplete="off" spellcheck="false"></label>
+      <label>Tajný klíč (stejný jako ve skriptu) <input name="syncToken" type="text" autocomplete="off" spellcheck="false"></label>
+      <div class="row-btns">
+        <button class="btn small" type="button" id="btnSyncNow">Odeslat teď</button>
+        <button class="btn small" type="button" id="btnSyncLoad">Obnovit ze zálohy</button>
+      </div>
+      <p class="note" id="syncStatus"></p>
     </fieldset>
 
     <button class="btn btn-primary" type="submit">Uložit</button>

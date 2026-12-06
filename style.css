@@ -256,3 +256,22 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .kb-row button { font-size: 1.1rem; padding: 10px 0; }
   .errs { columns: 2; }
 }
+
+/* ---------- série, srovnání, cíl, skládačka, hádanky ---------- */
+.streak { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 16px; margin: 0 0 12px; display: grid; gap: 6px; font-size: 1.05rem; }
+.streak:empty { display: none; }
+.goal-bar { display: block; height: 10px; background: #eee3c8; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd166, var(--accent-2)); border-radius: 999px; }
+.compare-list { display: grid; gap: 4px; margin: 10px auto 0; max-width: 560px; text-align: left; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 14px; font-size: 1.02rem; }
+.goal { margin: 14px auto 0; max-width: 420px; text-align: left; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 10px 14px; }
+.goal small { color: var(--muted); }
+.tile-cover.new { background: rgba(255, 209, 102, .9); font-size: 2rem; }
+.riddle { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px; margin: 10px auto; max-width: 520px; }
+.riddle p { margin: 4px 0; font-size: 1.2rem; font-weight: 700; }
+.riddle .answer { color: var(--good); }
+.skills { list-style: none; padding: 0; columns: 2; }
+.skills li { break-inside: avoid; margin: 2px 0; }
+.skills .dots { color: var(--good); letter-spacing: 2px; }
+.skills small { color: var(--muted); }
+.settings .note { margin: 0; color: var(--muted); font-size: .95rem; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }

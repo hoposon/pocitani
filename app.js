@@ -23,12 +23,16 @@ const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '')
 /** Česká koncovka podle čísla: forms = [1, 2–4, 5+] */
 const plural = (n, forms) => (n === 1 ? forms[0] : n >= 2 && n <= 4 ? forms[1] : forms[2]);
 const minutes = n => `${n} ${plural(n, ['minutu', 'minuty', 'minut'])}`;
+const secs = n => `${n} ${plural(n, ['vteřinu', 'vteřiny', 'vteřin'])}`;
+/** 90 → „1 minutu 30 vteřin“ */
+const fmtTime = v => { const m = Math.floor(v / 60), r = v % 60; return m ? minutes(m) + (r ? ` ${secs(r)}` : '') : secs(r); };
+const shortTime = v => { const m = Math.floor(v / 60), r = v % 60; return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
 
-/** Odměny, které se sčítají na konto: peníze a minuty. */
+/** Odměny, které se sčítají na konto: peníze (Kč) a čas (vteřiny). */
 const BANKS = {
-  money: { icon: '🪙', max: 'moneyMax', fmt: n => `${n} Kč`, what: '', where: 'V pokladničce máš teď' },
-  video: { icon: '📺', max: 'videoMax', fmt: minutes, what: ' YouTube', where: 'Na kontě videí máš teď' },
-  game: { icon: '🎮', max: 'gameMax', fmt: minutes, what: ' hraní na tabletu', where: 'Na kontě hraní máš teď' },
+  money: { icon: '🪙', max: 'moneyMax', step: 1, fmt: n => `${n} Kč`, short: n => `${n} Kč`, what: '', where: 'V pokladničce máš teď' },
+  video: { icon: '📺', max: 'videoSec', step: 5, fmt: fmtTime, short: shortTime, what: ' YouTube', where: 'Na kontě videí máš teď', time: true },
+  game: { icon: '🎮', max: 'gameSec', step: 5, fmt: fmtTime, short: shortTime, what: ' hraní na tabletu', where: 'Na kontě hraní máš teď', time: true },
 };
 
 /* ---------- data: hesla, nálepky, obrázky ---------- */
@@ -159,25 +163,41 @@ const DEFAULT_SETTINGS = {
   wordMax: 100,
   wordInMix: true,
   moneyMax: 2,
-  videoMax: 15,
-  gameMax: 20,
-  rewards: { money: true, video: true, game: true, sticker: true, picture: true, voucher: true },
+  videoSec: 60,
+  gameSec: 60,
+  rewards: { money: true, video: true, game: true, sticker: true, picture: true, voucher: true, puzzle: true, riddle: true },
   vouchers: DEFAULT_VOUCHERS,
   words: [],
+  goalText: '',
+  goalStars: 300,
+  syncUrl: '',
+  syncToken: '',
 };
 
 function loadState() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { /* prázdné */ }
   const set = s.settings || {};
+  delete set.videoMax; delete set.gameMax; // dřív minuty, teď vteřiny (videoSec, gameSec)
+  const k = s.timeInSec ? 1 : 60;           // starší konta byla v minutách
   return {
     settings: { ...DEFAULT_SETTINGS, ...set, rewards: { ...DEFAULT_SETTINGS.rewards, ...(set.rewards || {}) } },
+    timeInSec: true,
     money: s.money || 0,
     moneyTotal: s.moneyTotal || 0,
-    video: s.video || 0,
-    videoTotal: s.videoTotal || 0,
-    game: s.game || 0,
-    gameTotal: s.gameTotal || 0,
+    video: (s.video || 0) * k,
+    videoTotal: (s.videoTotal || 0) * k,
+    game: (s.game || 0) * k,
+    gameTotal: (s.gameTotal || 0) * k,
+    skills: s.skills || {},
+    days: s.days || {},
+    lastRound: s.lastRound || {},
+    best: { streak: 0, day: 0, ...(s.best || {}) },
+    goal: { stars: 0, reached: 0, ...(s.goal || {}) },
+    puzzle: s.puzzle || null,
+    riddles: s.riddles || [],
+    syncQueue: s.syncQueue || [],
+    lastSync: s.lastSync || 0,
     stickers: s.stickers || {},
     scenes: s.scenes || {},
     vouchers: s.vouchers || [],
@@ -392,16 +412,112 @@ function pickWord() {
 }
 
 function buildRound(mode, n) {
-  const used = new Set(), tasks = [];
+  const used = new Set(), reviewed = new Set(), tasks = [];
+  const add = (t, review) => {
+    if (!t || used.has(t.key)) return;
+    const sk = skillOf(t);
+    if (sk && reviewed.has(sk.key)) return;
+    used.add(t.key);
+    if (review && sk) reviewed.add(sk.key);
+    tasks.push(prepare(review ? { ...t, review: true } : t));
+  };
+  // 1) co mu nešlo a je na řadě k zopakování (nejvýš 40 % kola)
+  for (const key of dueSkills(mode).slice(0, Math.ceil(n * 0.4))) add(genForSkill(key, mode), true);
+  // 2) přesně ty příklady, které minule nevyšly, a nové příklady
   const pool = shuffle(S.missed.filter(m => mode === 'mix' || m.task.mode === mode));
   let guard = 0;
   while (tasks.length < n && guard++ < 2000) {
-    const t = pool.length && Math.random() < 0.3 ? { ...pool.pop().task } : genForMode(mode);
-    if (used.has(t.key)) continue;
-    used.add(t.key);
-    tasks.push(prepare(t));
+    add(pool.length && Math.random() < 0.3 ? { ...pool.pop().task } : genForMode(mode), false);
   }
-  return tasks;
+  while (tasks.length < n) tasks.push(prepare(genForMode(mode))); // pojistka u velmi úzkého nastavení
+  return shuffle(tasks);
+}
+
+/* ---------- co mu nejde: dovednosti a opakování ----------
+   Každý příklad patří k „dovednosti“ (7 × 8, 13 − 8 přes desítku, přechod přes stovku).
+   Po chybě jde dovednost do přihrádky 0 a vrací se v dalším kole. Každé správně napoprvé ji posune výš
+   a další opakování přijde později (hned, za den, za 3 dny, za týden). Přihrádka 3 = naučeno,
+   přihrádka 4 = ověřeno po čase, dál se už cíleně neopakuje. */
+const DAY = 864e5;
+const BOX_WAIT = [0, 0, DAY, 3 * DAY, 7 * DAY];
+const LEARNED = 3;
+const SKILL_MODES = { mul: ['mul', 'mix'], ten: ['desitka', 'addsub', 'mix'], jump: ['addsub', 'mix'] };
+
+function skillOf(t) {
+  if (t.op === '×' || t.op === ':') {
+    const [x, y] = t.op === '×' ? [t.a, t.b] : [t.b, t.result];
+    const m = Math.min(x, y), n = Math.max(x, y);
+    if (m <= 1) return null;
+    return { key: `mul:${m}x${n}`, label: `${m} × ${n}` };
+  }
+  const sp = splitTen(t);
+  if (sp) {
+    const u = t.a % 10;
+    return { key: `ten:${t.op}:${u}:${t.b}`, label: t.op === '+' ? `${u} + ${t.b} (přes desítku)` : `${10 + u} − ${t.b} (přes desítku)` };
+  }
+  if (needsJump(t)) return { key: `jump:${t.op}`, label: t.op === '+' ? 'sčítání přes stovku' : 'odčítání přes stovku' };
+  const pv = splitPlace(t);
+  if (pv && splitTen({ a: pv.mid, b: pv.u, op: t.op })) return skillOf({ a: pv.mid, b: pv.u, op: t.op });
+  return null;
+}
+
+function recordSkill(t, score) {
+  const sk = skillOf(t);
+  if (!sk) return;
+  const s = S.skills[sk.key] || (S.skills[sk.key] = { label: sk.label, box: 0, due: 0, wrong: 0, right: 0 });
+  const now = Date.now();
+  if (score === 2) {
+    s.right++;
+    if (s.wrong) { s.box = Math.min(s.box + 1, 4); s.due = now + BOX_WAIT[s.box]; }
+  } else {
+    s.wrong++; s.box = 0; s.due = now;
+  }
+  s.last = now;
+}
+
+function dueSkills(mode) {
+  const now = Date.now();
+  return Object.entries(S.skills)
+    .filter(([k, s]) => s.wrong && s.box < 4 && s.due <= now && (SKILL_MODES[k.split(':')[0]] || []).includes(mode))
+    .filter(([k]) => !k.startsWith('mul:') || k.slice(4).split('x').some(v => S.settings.mulRows.includes(+v)))
+    .sort((a, b) => a[1].box - b[1].box || b[1].wrong - a[1].wrong || Math.random() - 0.5)
+    .map(([k]) => k);
+}
+
+/** Nový příklad na stejnou dovednost (7 × 8 → 8 × 7 nebo 56 : 7; 13 − 8 → 53 − 8). */
+function genForSkill(key, mode) {
+  const [kind, ...p] = key.split(':');
+  if (kind === 'mul') {
+    const [m, n] = p[0].split('x').map(Number);
+    if (S.settings.mulDivision && Math.random() < 0.3) { const d = pick([m, n]); return makeTask('mul', ':', m * n, d); }
+    return Math.random() < 0.5 ? makeTask('mul', '×', m, n) : makeTask('mul', '×', n, m);
+  }
+  if (kind === 'ten') {
+    const op = p[0], u = +p[1], b = +p[2];
+    const md = mode === 'addsub' ? 'addsub' : 'desitka';
+    const max = md === 'addsub' ? S.settings.addSubMax : S.settings.desitkaMax;
+    const lo = op === '-' ? 1 : 0;
+    const hi = Math.max(lo, Math.floor((max - u - (op === '+' ? b : 0)) / 10));
+    return makeTask(md, op, 10 * rnd(lo, hi) + u, b);
+  }
+  if (kind === 'jump' && S.settings.addSubMax >= 120) {
+    for (let i = 0; i < 500; i++) {
+      const t = genAddSub(S.settings.addSubMax, 'addsub');
+      if (t.op === p[0] && needsJump(t)) return t;
+    }
+  }
+  return null;
+}
+
+function skillsHtml() {
+  const list = Object.values(S.skills).filter(s => s.wrong);
+  if (!list.length) return '<p>Zatím nic, co by mu nešlo.</p>';
+  const todo = list.filter(s => s.box < LEARNED).sort((a, b) => a.box - b.box || b.wrong - a.wrong);
+  const done = list.filter(s => s.box >= LEARNED);
+  const dots = s => '●'.repeat(s.box) + '○'.repeat(LEARNED - s.box);
+  return (todo.length ? `<p>Co ještě nejde (● = správně napoprvé, 3× = naučeno):</p><ul class="skills">${todo.slice(0, 20).map(s =>
+    `<li>${esc(s.label)} <span class="dots">${dots(s)}</span> <small>chyb ${s.wrong}</small></li>`).join('')}</ul>` : '<p>Všechno, co mu nešlo, se už naučil. 🎉</p>') +
+    (done.length ? `<p>Naučeno: ${done.map(s => esc(s.label)).join(', ')}</p>` : '');
 }
 
 /* =========================================================
@@ -577,8 +693,9 @@ function show(id) {
 function renderHome() {
   $('#kidName').textContent = S.settings.name || 'Hugo';
   $('#homeMoney').textContent = S.money;
-  $('#homeVideo').textContent = S.video;
-  $('#homeGame').textContent = S.game;
+  $('#homeVideo').textContent = shortTime(S.video);
+  $('#homeGame').textContent = shortTime(S.game);
+  renderStreak();
   $('#homeStickers').textContent = Object.keys(S.stickers).length;
   $('#homeVouchers').textContent = S.vouchers.filter(v => !v.used).length;
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
@@ -619,6 +736,7 @@ function renderPath() {
 }
 
 function nextTask() {
+  G.t0 = performance.now();
   G.attempt = 1; G.values = []; G.locked = []; G.active = 0; G.phase = 'answer';
   renderPath();
   renderTask();
@@ -671,7 +789,7 @@ function renderTask() {
     if (G.phase !== 'answer' || G.locked[+b.dataset.i]) return;
     G.active = +b.dataset.i; updateBoxes();
   }));
-  $('#attempt').textContent = '';
+  $('#attempt').textContent = t.review ? '🔁 Tohle ti minule nešlo' : '';
   updateBoxes();
 }
 
@@ -865,8 +983,13 @@ function onWrong(ok, timeout) {
 
 function record(score) {
   const t = cur();
-  G.results.push({ task: t, score });
+  const ms = Math.min(performance.now() - G.t0, 5 * 60e3);
+  G.results.push({ task: t, score, ms });
   S.stats.tasks++;
+  recordSkill(t, score);
+  const d = today();
+  d.tasks++; if (score === 2) d.first++;
+  if (score) { d.ms += ms; d.timed++; }
   if (score === 2) S.stats.first++; else if (score === 1) S.stats.second++; else S.stats.failed++;
   // fronta k opakování
   const raw = { mode: t.mode, op: t.op, a: t.a, b: t.b, result: t.result, key: t.key, tpl: t.tpl, thing: t.thing, bank: t.bank };
@@ -899,6 +1022,7 @@ let PW = null;
 function finishRound() {
   stopTimer();
   S.stats.rounds++;
+  G.compare = roundCompare();
   save();
   PW = { typed: [], tries: 0 };
   show('password');
@@ -985,7 +1109,7 @@ function openReward(guessed) {
   show('reward');
   const got = stars(), max = G.tasks.length * 2;
   $('#rewardTitle').textContent = guessed ? 'Heslo platí! 🎉' : 'Došel jsi až k dárku!';
-  $('#summary').innerHTML = summaryHtml(got, max);
+  $('#summary').innerHTML = summaryHtml(got, max) + (G.compare ? `<div class="compare-list">${G.compare}</div>` : '');
   const chest = $('#chest');
   chest.hidden = false; chest.className = 'chest';
   $('#chestHint').hidden = false;
@@ -1006,6 +1130,8 @@ function chooseRewardType() {
   for (const k of Object.keys(BANKS)) if (rw[k] && S.settings[BANKS[k].max] > 0) opts.push([k, 1]);
   if (rw.sticker) opts.push(['sticker', 1.3]);
   if (rw.picture) opts.push(['picture', 1]);
+  if (rw.puzzle) opts.push(['puzzle', 1]);
+  if (rw.riddle) opts.push(['riddle', 0.8]);
   if (rw.voucher && S.settings.vouchers.length) opts.push(['voucher', 0.7]);
   if (!opts.length) return 'sticker';
   let x = Math.random() * opts.reduce((s, o) => s + o[1], 0);
@@ -1039,7 +1165,8 @@ function revealReward(got, max) {
   if (BANKS[type]) {
     const b = BANKS[type];
     const mx = S.settings[b.max];
-    const earned = Math.round(mx * r);
+    const earned = Math.round(mx * r / b.step) * b.step;
+    G.rewardLog = `${b.icon} ${b.short(earned)}${b.what} (max ${b.short(mx)})`;
     S[type] += earned; S[type + 'Total'] += earned;
     html = `<div class="big-reward coin-pop">${b.icon}</div>
       <h3>${earned > 0 ? `Vyhrál jsi <b>${b.fmt(earned)}${b.what}</b>!` : 'Tentokrát nic 😕'}</h3>
@@ -1050,6 +1177,23 @@ function revealReward(got, max) {
         <div class="cmp-could"><small>Mohl jsi mít</small><b>${b.fmt(mx)}</b></div></div>`;
       could = `Kdybys všechno spočítal napoprvé, měl bys <b>${b.fmt(mx)}${b.what}</b>. To je o <b>${b.fmt(mx - earned)} víc</b>!`;
     }
+  }
+
+  if (type === 'puzzle') {
+    const res = givePuzzle(r);
+    html = res.html;
+    G.rewardLog = `🧩 ${res.got} ${plural(res.got, ['dílek', 'dílky', 'dílků'])} skládačky`;
+    if (res.got < 3) could = `Kdybys všechno spočítal napoprvé, dostal bys <b>3 dílky</b> skládačky.`;
+  }
+
+  if (type === 'riddle') {
+    const n = perfect ? 2 : r >= 0.4 ? 1 : 0;
+    const list = takeRiddles(n);
+    html = n ? `<div class="big-reward">🤔</div><h3>${n === 2 ? 'Dvě hádanky' : 'Hádanka'} pro tebe!</h3>` +
+      list.map((q, i) => `<div class="riddle"><p>${esc(q[0])}</p><button class="btn small" data-riddle="${i}">Ukaž odpověď</button><p class="answer" hidden>${esc(q[1])}</p></div>`).join('')
+      : `<div class="big-reward">🙈</div><h3>Hádanka tentokrát utekla…</h3>`;
+    G.rewardLog = `🤔 ${n} ${plural(n, ['hádanka', 'hádanky', 'hádanek'])}`;
+    if (!perfect) could = `Kdybys všechno spočítal napoprvé, měl bys <b>${n ? 'ještě jednu hádanku navíc' : '2 hádanky'}</b>.`;
   }
 
   if (type === 'sticker') {
@@ -1088,6 +1232,8 @@ function revealReward(got, max) {
 
   if (perfect) html = `<div class="perfect">🌟 Všechno napoprvé! Plná odměna! 🌟</div>` + html;
   if (could) html += `<div class="could">🤔 ${could}<br><span>Příště to zkus napoprvé! 💪</span></div>`;
+  html += goalHtml(got, max);
+  if (!G.rewardLog) G.rewardLog = { sticker: '⭐ nálepka', picture: '🖼️ obrázek', voucher: '🎟️ poukázka' }[type] || type;
 
   save();
   $('#chest').hidden = true;
@@ -1099,6 +1245,9 @@ function revealReward(got, max) {
   SFX.reward();
   if (r >= 0.6) confetti(perfect ? 120 : 60);
   if (type === 'picture') revealTiles();
+  if (type === 'puzzle') setTimeout(() => $$('#rewardBody .tile-cover.new').forEach((el, i) => setTimeout(() => el.classList.add('open'), i * 400)), 400);
+  $$('#rewardBody [data-riddle]').forEach(b => b.onclick = () => { b.hidden = true; b.nextElementSibling.hidden = false; });
+  syncSend(roundRow(got, max));
 }
 
 function sceneHtml(scene, withTiles) {
@@ -1137,14 +1286,259 @@ function confetti(n) {
   setTimeout(() => { box.innerHTML = ''; }, 5000);
 }
 
+/* ---------- skládačka: 9 dílků, sbírá se přes víc kol ---------- */
+function givePuzzle(r) {
+  if (!S.puzzle || !SCENES.find(x => x.id === S.puzzle.id)) {
+    const free = SCENES.filter(x => !S.scenes[x.id]);
+    S.puzzle = { id: pick(free.length ? free : SCENES).id, have: [] };
+  }
+  const scene = SCENES.find(x => x.id === S.puzzle.id);
+  const got = r === 1 ? 3 : r >= 0.7 ? 2 : r >= 0.4 ? 1 : 0;
+  const missing = shuffle([...Array(9).keys()].filter(i => !S.puzzle.have.includes(i)));
+  const fresh = missing.slice(0, got);
+  const old = S.puzzle.have.slice();
+  S.puzzle.have.push(...fresh);
+  const covers = [...Array(9).keys()].map(i => old.includes(i) ? '<div class="tile-cover open"></div>'
+    : fresh.includes(i) ? '<div class="tile-cover new">✨</div>' : '<div class="tile-cover">🧩</div>').join('');
+  let html = `<h3>${got ? `${got} ${plural(got, ['nový dílek', 'nové dílky', 'nových dílků'])} skládačky!` : 'Dílek tentokrát utekl…'}</h3>
+    <div class="scene" style="background:${scene.bg}">${scene.items.map(([e, x, y, sz]) =>
+      `<span style="left:${x}%;top:${y}%;font-size:${sz}cqw">${e}</span>`).join('')}
+    <div class="tiles" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">${covers}</div></div>`;
+  const have = S.puzzle.have.length;
+  if (have >= 9) {
+    S.scenes[scene.id] = true;
+    html += `<p><b>Skládačka „${esc(scene.title)}“ je hotová!</b> Obrázek je teď v albu. 🎉</p>`;
+    S.puzzle = null;
+  } else html += `<p>Máš ${have} z 9 dílků. Chybí ještě ${9 - have}.</p>`;
+  return { html, got };
+}
+
+/* ---------- hádanky ---------- */
+const RIDDLES = [
+  ['Co má zuby, a přece nekouše?', 'Hřeben.'],
+  ['Co má krk, ale nemá hlavu?', 'Láhev.'],
+  ['Čím víc z ní odebereš, tím je větší. Co je to?', 'Díra.'],
+  ['Co má nohy, a přece nechodí?', 'Stůl (nebo židle).'],
+  ['Co je mokré tím víc, čím víc suší?', 'Ručník.'],
+  ['Má oko, ale nic nevidí. Co je to?', 'Jehla.'],
+  ['Co je těžší: kilo peří, nebo kilo železa?', 'Obojí stejně, obojí je kilo.'],
+  ['Na stole leží 3 jablka. Dvě si vezmeš. Kolik jablek máš?', 'Dvě – ta, která sis vzal.'],
+  ['Kolik je dvakrát dva a ještě dva?', 'Šest.'],
+  ['Co patří tobě, ale ostatní to používají víc než ty?', 'Tvoje jméno.'],
+  ['Co běží, ale nemá nohy?', 'Čas (nebo voda v řece).'],
+  ['Kterou rukou je nejlepší míchat čaj?', 'Žádnou – na to je lžička.'],
+  ['Kolik nohou mají dva psi a jedna kočka dohromady?', 'Dvanáct (4 + 4 + 4).'],
+  ['Co se zvětšuje, když ho postavíš vzhůru nohama?', 'Číslo 6 – je z něj 9.'],
+  ['Kolik měsíců v roce má 28 dní?', 'Všech dvanáct.'],
+  ['Co má klíče, ale neotevře žádné dveře?', 'Klavír.'],
+  ['Kdo chodí ráno po čtyřech, v poledne po dvou a večer po třech?', 'Člověk: miminko leze, dospělý chodí, dědeček s holí.'],
+  ['Mám 10 prstů na rukou. Kolik prstů má 10 rukou?', '50 (každá ruka má 5 prstů).'],
+  ['Když je 5 ptáčků na plotě a 2 přiletí, kolik jich je?', 'Sedm.'],
+  ['Co je vždycky před tebou, a přece to nevidíš?', 'Budoucnost.'],
+];
+function takeRiddles(n) {
+  if (!n) return [];
+  let free = RIDDLES.map((_, i) => i).filter(i => !S.riddles.includes(i));
+  if (free.length < n) { S.riddles = []; free = RIDDLES.map((_, i) => i); }
+  const chosen = shuffle(free).slice(0, n);
+  S.riddles.push(...chosen);
+  return chosen.map(i => RIDDLES[i]);
+}
+
+/* ---------- velký cíl: hvězdičky se sbírají do jedné větší odměny ---------- */
+function addGoalStars(got) {
+  const s = S.settings;
+  if (!s.goalText) return '';
+  S.goal.stars += got;
+  if (S.goal.stars >= s.goalStars) {
+    S.goal.stars -= s.goalStars;
+    S.goal.reached++;
+    S.vouchers.push({ text: `🏁 ${s.goalText}`, date: Date.now(), used: false });
+    return `<div class="perfect">🏁 VELKÝ CÍL SPLNĚN: ${esc(s.goalText)}! Najdeš ho v poukázkách.</div>`;
+  }
+  return '';
+}
+function goalHtml(got, max) {
+  const s = S.settings;
+  if (!s.goalText) return '';
+  const pct = Math.min(100, Math.round(100 * S.goal.stars / s.goalStars));
+  return `<div class="goal"><div>🏁 ${esc(s.goalText)}: <b>${S.goal.stars} / ${s.goalStars} ⭐</b></div>
+    <div class="goal-bar"><i style="width:${pct}%"></i></div>
+    ${got < max ? `<small>Napoprvé bys byl o ${max - got} ⭐ blíž.</small>` : ''}</div>`;
+}
+
+/* ---------- série a srovnání se sebou samým ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function today() {
+  const k = dayKey();
+  return S.days[k] || (S.days[k] = { rounds: 0, tasks: 0, first: 0, ms: 0, timed: 0, stars: 0 });
+}
+function streak() {
+  const d = new Date();
+  if (!(S.days[dayKey(d)] || {}).rounds) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while ((S.days[dayKey(d)] || {}).rounds) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function prevDay() {
+  const t = dayKey();
+  const k = Object.keys(S.days).filter(x => x < t && S.days[x].tasks).sort().pop();
+  return k ? { key: k, ...S.days[k] } : null;
+}
+function dayLabel(k) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (k === dayKey(y)) return 'včera';
+  const [, m, d] = k.split('-').map(Number);
+  return `minule (${d}. ${m}.)`;
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const ex = n => `${n} ${plural(n, ['příklad', 'příklady', 'příkladů'])}`;
+
+function renderStreak() {
+  const st = streak(), td = S.days[dayKey()] || { tasks: 0, rounds: 0 }, pv = prevDay();
+  const lines = [];
+  lines.push(st ? `🔥 <b>${st} ${plural(st, ['den', 'dny', 'dní'])} v řadě</b>${td.rounds ? ' – dnes splněno ✓' : ' – dnes ještě jedno kolo a série poroste!'}`
+    : '🔥 Spočítej dnes aspoň jedno kolo a začni sérii!');
+  if (pv) {
+    lines.push(td.tasks > pv.tasks
+      ? `📈 Dnes ${ex(td.tasks)}, ${dayLabel(pv.key)} ${pv.tasks}. Už jsi to překonal! 💪`
+      : `📈 ${cap(dayLabel(pv.key))} jsi spočítal ${ex(pv.tasks)}. Dnes zatím ${td.tasks} – ještě ${pv.tasks - td.tasks + 1} a máš víc!`);
+  }
+  if (S.settings.goalText) {
+    const pct = Math.min(100, Math.round(100 * S.goal.stars / S.settings.goalStars));
+    lines.push(`🏁 ${esc(S.settings.goalText)}: <b>${S.goal.stars} / ${S.settings.goalStars} ⭐</b><span class="goal-bar"><i style="width:${pct}%"></i></span>`);
+  }
+  $('#streak').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+}
+
+/** Po kole: srovnání s minulým kolem stejného druhu a s minulým dnem. Vrací HTML. */
+function roundCompare() {
+  const n = G.results.length;
+  const first = G.results.filter(r => r.score === 2).length;
+  const ok = G.results.filter(r => r.score);
+  const avg = ok.length ? Math.round(ok.reduce((s, r) => s + r.ms, 0) / ok.length / 1000) : 0;
+  const got = stars(), max = n * 2;
+  const prev = S.lastRound[G.mode];
+  const td = today(), pv = prevDay();
+  const wasFirstToday = !td.rounds;
+  td.rounds++; td.stars += got;
+  const goalMsg = addGoalStars(got);
+  const L = [];
+  let t = `🎯 Napoprvé <b>${first} z ${n}</b>.`;
+  if (prev) {
+    const a = first / n, b = prev.first / prev.n;
+    t += a > b ? ` Minule ${prev.first} z ${prev.n} – zlepšil ses! ⬆️` : a === b ? ' Stejně jako minule.' : ` Minule ${prev.first} z ${prev.n} – příště to dáš líp!`;
+  }
+  L.push(t);
+  if (avg) {
+    t = `⏱️ Průměrně <b>${avg} s</b> na příklad.`;
+    if (prev && prev.avg) t += avg < prev.avg ? ` Minule ${prev.avg} s – jsi rychlejší o ${prev.avg - avg} s! 🚀`
+      : avg === prev.avg ? ' Stejně rychle jako minule.' : ` Minule ${prev.avg} s – zkus příště zrychlit.`;
+    L.push(t);
+  }
+  if (pv) {
+    L.push(td.tasks > pv.tasks
+      ? `📅 Dnes už <b>${ex(td.tasks)}</b> – víc než ${dayLabel(pv.key)} (${pv.tasks})! 🏆`
+      : `📅 Dnes ${ex(td.tasks)}, ${dayLabel(pv.key)} ${pv.tasks}. Ještě ${pv.tasks - td.tasks + 1} a překonáš to!`);
+  }
+  const st = streak();
+  if (wasFirstToday && st > 1) L.push(`🔥 Série pokračuje: <b>${st} ${plural(st, ['den', 'dny', 'dní'])} v řadě!</b>`);
+  else if (wasFirstToday) L.push('🔥 Dnešek je v sérii! Zítra pokračuj.');
+  if (st > S.best.streak) S.best.streak = st;
+  if (td.tasks > S.best.day) S.best.day = td.tasks;
+  S.lastRound[G.mode] = { first, n, avg, date: Date.now() };
+  G.roundAvg = avg;
+  return goalMsg + L.map(l => `<div>${l}</div>`).join('');
+}
+
+/* ---------- záloha a přehled v Google Tabulce (Apps Script, viz README) ---------- */
+const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', mix: 'Míchanice' };
+function roundRow(got, max) {
+  const d = new Date();
+  return {
+    datum: `${dayKey(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
+    rezim: MODE_NAME[G.mode] || G.mode,
+    prikladu: G.results.length,
+    napoprve: G.results.filter(r => r.score === 2).length,
+    napodruhe: G.results.filter(r => r.score === 1).length,
+    nevyslo: G.results.filter(r => !r.score).length,
+    hvezdicky: `${got} / ${max}`,
+    prumer_s: G.roundAvg || '',
+    odmena: G.rewardLog || '',
+    chyby: G.results.filter(r => r.score < 2).map(r => `${r.task.a} ${OPS[r.task.op]} ${r.task.b}${r.score ? ' (napodruhé)' : ''}`).join(', '),
+  };
+}
+function syncSummary() {
+  const unused = S.vouchers.filter(v => !v.used).map(v => v.text);
+  return [
+    ['Peníze v pokladničce', `${S.money} Kč (celkem ${S.moneyTotal} Kč)`],
+    ['YouTube na kontě', `${fmtTime(S.video)} (celkem ${fmtTime(S.videoTotal)})`],
+    ['Hraní na kontě', `${fmtTime(S.game)} (celkem ${fmtTime(S.gameTotal)})`],
+    ['Poukázky k využití', unused.join(', ') || '–'],
+    ['Velký cíl', S.settings.goalText ? `${S.settings.goalText}: ${S.goal.stars} / ${S.settings.goalStars} ⭐` : '–'],
+    ['Série', `${streak()} ${plural(streak(), ['den', 'dny', 'dní'])} v řadě (nejdelší ${S.best.streak})`],
+    ['Kol / příkladů celkem', `${S.stats.rounds} / ${S.stats.tasks}`],
+    ['Napoprvé', `${S.stats.tasks ? Math.round(100 * S.stats.first / S.stats.tasks) : 0} %`],
+    ['Nálepek', `${Object.keys(S.stickers).length} z ${ALL_STICKERS.length}`],
+  ];
+}
+function syncSkills() {
+  return Object.values(S.skills).filter(s => s.wrong).sort((a, b) => a.box - b.box || b.wrong - a.wrong)
+    .map(s => [s.label, s.wrong, s.right, `${Math.min(s.box, LEARNED)} / ${LEARNED}`, s.box >= LEARNED ? 'ano' : 'ne']);
+}
+function syncState() {
+  const st = JSON.parse(JSON.stringify(S));
+  delete st.syncQueue; delete st.settings.syncUrl; delete st.settings.syncToken;
+  return st;
+}
+async function syncPost(body) {
+  const r = await fetch(S.settings.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: S.settings.syncToken, ...body }) });
+  let d;
+  try { d = await r.json(); } catch (e) { throw new Error('na té adrese neodpovídá skript (zkontroluj adresu …/exec)'); }
+  if (!d.ok) throw new Error(d.error || 'chyba');
+  return d;
+}
+async function syncSend(row) {
+  if (row) { S.syncQueue.push(row); if (S.syncQueue.length > 200) S.syncQueue.shift(); }
+  save();
+  if (!S.settings.syncUrl) return false;
+  try {
+    await syncPost({ action: 'save', rounds: S.syncQueue, state: syncState(), summary: syncSummary(), skills: syncSkills() });
+    S.syncQueue = []; S.lastSync = Date.now(); S.syncError = '';
+    save();
+    return true;
+  } catch (e) {
+    S.syncError = String(e.message || e); save();
+    return false;
+  }
+}
+async function syncRestore() {
+  const d = await syncPost({ action: 'load' });
+  if (!d.state) throw new Error('v tabulce zatím není žádná záloha');
+  const keep = { syncUrl: S.settings.syncUrl, syncToken: S.settings.syncToken };
+  const st = d.state;
+  st.settings = { ...(st.settings || {}), ...keep };
+  localStorage.setItem(STORE_KEY, JSON.stringify(st));
+  S = loadState();
+  save();
+}
+function renderSyncStatus() {
+  const el = $('#syncStatus');
+  if (!el) return;
+  el.textContent = !S.settings.syncUrl ? 'Záloha není nastavená.'
+    : S.syncError ? `Poslední odeslání selhalo: ${S.syncError}. Čeká ${S.syncQueue.length} kol.`
+      : S.lastSync ? `Naposledy odesláno ${new Date(S.lastSync).toLocaleString('cs-CZ')}.` : 'Zatím nic neodesláno.';
+}
+
 /* =========================================================
    ALBUM
    ========================================================= */
 let albumTab = 'stickers';
 function renderAlbum() {
   $('#albumMoney').textContent = S.money;
-  $('#albumVideo').textContent = minutes(S.video);
-  $('#albumGame').textContent = minutes(S.game);
+  $('#albumVideo').textContent = fmtTime(S.video);
+  $('#albumGame').textContent = fmtTime(S.game);
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === albumTab));
   const body = $('#albumBody');
   if (albumTab === 'stickers') {
@@ -1205,8 +1599,15 @@ function openSettings() {
   f.wordMax.value = s.wordMax;
   f.wordInMix.checked = s.wordInMix;
   f.moneyMax.value = s.moneyMax;
-  f.videoMax.value = s.videoMax;
-  f.gameMax.value = s.gameMax;
+  f.videoMax.value = s.videoSec / 60;
+  f.gameMax.value = s.gameSec / 60;
+  f.rw_puzzle.checked = s.rewards.puzzle;
+  f.rw_riddle.checked = s.rewards.riddle;
+  f.goalText.value = s.goalText;
+  f.goalStars.value = s.goalStars;
+  f.syncUrl.value = s.syncUrl;
+  f.syncToken.value = s.syncToken;
+  renderSyncStatus();
   f.rw_money.checked = s.rewards.money;
   f.rw_video.checked = s.rewards.video;
   f.rw_game.checked = s.rewards.game;
@@ -1225,17 +1626,18 @@ function openSettings() {
 function renderParentInfo() {
   $('#setMoney').textContent = S.money;
   $('#setMoneyTotal').textContent = S.moneyTotal;
-  $('#setVideo').textContent = minutes(S.video);
-  $('#setVideoTotal').textContent = minutes(S.videoTotal);
-  $('#setGame').textContent = minutes(S.game);
-  $('#setGameTotal').textContent = minutes(S.gameTotal);
+  $('#setVideo').textContent = fmtTime(S.video);
+  $('#setVideoTotal').textContent = fmtTime(S.videoTotal);
+  $('#setGame').textContent = fmtTime(S.game);
+  $('#setGameTotal').textContent = fmtTime(S.gameTotal);
   const st = S.stats;
   const pct = st.tasks ? Math.round(100 * st.first / st.tasks) : 0;
   const top = Object.entries(S.errors).sort((a, b) => b[1] - a[1]).slice(0, 12);
   $('#stats').innerHTML = `<p>Kol: <b>${st.rounds}</b> · příkladů: <b>${st.tasks}</b> · napoprvé: <b>${pct} %</b>
     · napodruhé: <b>${st.second}</b> · nevyšlo: <b>${st.failed}</b></p>
-    <p>K opakování čeká: <b>${S.missed.length}</b> příkladů (vrací se do dalších kol, dokud je nespočítá napoprvé).</p>
-    ${top.length ? `<p>Nejčastější chyby:</p><ul class="errs">${top.map(([k, v]) => `<li>${esc(k)} <b>${v}×</b></li>`).join('')}</ul>` : ''}`;
+    <p>🔥 Série: <b>${streak()}</b> ${plural(streak(), ['den', 'dny', 'dní'])} (nejdelší ${S.best.streak}) · nejvíc příkladů za den: <b>${S.best.day}</b></p>
+    ${skillsHtml()}
+    ${top.length ? `<p>Nejčastější chybné příklady:</p><ul class="errs">${top.map(([k, v]) => `<li>${esc(k)} <b>${v}×</b></li>`).join('')}</ul>` : ''}`;
 }
 
 function saveSettings(e) {
@@ -1243,6 +1645,7 @@ function saveSettings(e) {
   const f = $('#settingsForm');
   const clamp = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   const lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
+  const minToSec = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.min(3600, Math.max(0, Math.round(n * 60 / 5) * 5)) : d; };
   const rows = $$('#mulRows input:checked').map(i => +i.value);
   S.settings = {
     ...S.settings,
@@ -1260,9 +1663,16 @@ function saveSettings(e) {
     wordMax: clamp(f.wordMax.value, 20, 500, 100),
     wordInMix: f.wordInMix.checked,
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
-    videoMax: clamp(f.videoMax.value, 0, 120, 15),
-    gameMax: clamp(f.gameMax.value, 0, 120, 20),
-    rewards: { money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked, picture: f.rw_picture.checked, voucher: f.rw_voucher.checked },
+    videoSec: minToSec(f.videoMax.value, 60),
+    gameSec: minToSec(f.gameMax.value, 60),
+    rewards: {
+      money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked,
+      picture: f.rw_picture.checked, voucher: f.rw_voucher.checked, puzzle: f.rw_puzzle.checked, riddle: f.rw_riddle.checked,
+    },
+    goalText: f.goalText.value.trim(),
+    goalStars: clamp(f.goalStars.value, 10, 5000, 300),
+    syncUrl: f.syncUrl.value.trim(),
+    syncToken: f.syncToken.value.trim(),
     vouchers: lines(f.vouchers.value),
     words: lines(f.words.value),
   };
@@ -1317,13 +1727,26 @@ $$('[data-payout]').forEach(btn => {
   btn.onclick = () => {
     const k = btn.dataset.payout, b = BANKS[k];
     if (!S[k]) return;
-    const v = prompt(`Kolik vybral? Na kontě je ${b.fmt(S[k])}.`, S[k]);
+    const v = prompt(b.time ? `Kolik minut vybral? Na kontě je ${b.fmt(S[k])}.` : `Kolik Kč vybral? Na kontě je ${b.fmt(S[k])}.`,
+      b.time ? Math.round(S[k] / 6) / 10 : S[k]);
     if (v === null) return;
-    const n = parseInt(v, 10);
-    if (!Number.isFinite(n) || n <= 0) return;
-    S[k] = Math.max(0, S[k] - n); save(); renderParentInfo();
+    const x = parseFloat(String(v).replace(',', '.'));
+    if (!Number.isFinite(x) || x <= 0) return;
+    S[k] = Math.max(0, S[k] - Math.round(b.time ? x * 60 : x)); save(); renderParentInfo();
   };
 });
+$('#btnSyncNow').onclick = async () => {
+  $('#syncStatus').textContent = 'Odesílám…';
+  const ok = await syncSend(null);
+  renderSyncStatus();
+  if (!ok && !S.settings.syncUrl) $('#syncStatus').textContent = 'Nejdřív vyplň adresu a klíč a ulož nastavení.';
+};
+$('#btnSyncLoad').onclick = async () => {
+  if (!confirm('Nahradit všechna data v tomhle zařízení zálohou z Google Tabulky?')) return;
+  $('#syncStatus').textContent = 'Načítám…';
+  try { await syncRestore(); renderParentInfo(); openSettings(); $('#syncStatus').textContent = 'Obnoveno ze zálohy ✓'; }
+  catch (e) { $('#syncStatus').textContent = `Nepovedlo se: ${e.message || e}`; }
+};
 $('#btnReset').onclick = () => {
   if (!confirm('Opravdu smazat sbírku, pokladničku, poukázky i statistiky? Nastavení zůstane.')) return;
   const settings = S.settings;
@@ -1333,3 +1756,4 @@ $('#btnReset').onclick = () => {
 
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 show('home');
+if (S.settings.syncUrl && S.syncQueue.length) syncSend(null); // dohnat kola odehraná bez připojení

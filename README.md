@@ -12,14 +12,22 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Napoprvé = ⭐⭐ a zlaté písmenko, napodruhé = ⭐ a stříbrné písmenko, nevyšlo = `?` v hesle.
 - Na konci se zadá heslo (chybějící písmenka se dají uhodnout) a otevře se dárek. Druh odměny je náhodný:
   - **peníze** do pokladničky (poměrně k hvězdičkám, max. nastavitelné),
-  - **minuty YouTube** a **minuty hraní na tabletu** na konto (stejně jako peníze; rodič je v nastavení odečte, když je Hugo vybere),
+  - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 1 minuta za kolo, počítá se po 5 vteřinách; rodič čas v nastavení odečte, když ho Hugo vybere),
+  - **skládačka**: dílky obrázku (0–3 za kolo podle výsledku), po 9 dílcích je obrázek v albu,
+  - **hádanka** (za ≥ 40 %, za bezchybné kolo dvě),
   - **nálepka** do alba (obyčejná / vzácná / zlatá podle výsledku),
   - **tajný obrázek** (políčka za nevyřešené příklady zůstanou zakrytá, celý obrázek jde do alba),
   - **poukázka** (jen za ≥ 80 % hvězdiček).
 - Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé (u peněz a minut srovnání „Máš / Mohl jsi mít“).
-- Všechno (konto, sbírka, statistika) je jen v `localStorage` prohlížeče na tom zařízení: jiné zařízení nebo
-  smazání dat prohlížeče = začíná se od nuly.
-- Chybné příklady se vracejí v dalších kolech, dokud je nespočítá napoprvé.
+- Všechno (konto, sbírka, statistika) je v `localStorage` prohlížeče na tom zařízení. Bez zálohy
+  do Google Tabulky (níže) jiné zařízení nebo smazání dat prohlížeče = začíná se od nuly.
+- **Co mu nejde, se vrací.** Každý příklad patří k dovednosti (7 × 8, 13 − 8 přes desítku, přechod přes stovku).
+  Po chybě se dovednost vrací v dalších kolech v obměnách (8 × 7, 56 : 7, 53 − 8). Naučeno je po 3 správných
+  odpovědích napoprvé za sebou, rozložených v čase (hned, další den, za 3 dny); po týdnu přijde ještě kontrola.
+  Opakování tvoří nejvýš 40 % kola. Seznam „Co ještě nejde“ je v nastavení pro rodiče.
+- **Série a srovnání se sebou**: na úvodní obrazovce dny v řadě a kolik spočítal minule; po kole srovnání
+  s minulým kolem (napoprvé, průměrný čas) a s minulým dnem.
+- **Velký cíl** (volitelný): hvězdičky ze všech kol se sčítají do jedné větší odměny, třeba výletu.
 
 ## Slovní úlohy
 
@@ -32,6 +40,22 @@ node tools/check-word-problems.js
 ```
 
 Žádné AI API za běhu, takže na veřejné stránce není žádný klíč.
+
+## Záloha a přehled v Google Tabulce
+
+Volitelné. Po každém kole se do tvé Google Tabulky zapíše řádek s výsledkem, průměrným časem, odměnou
+a chybami, přepíše se list s přehledem konta a seznam toho, co mu nejde, a uloží se záloha všech dat.
+Zálohu jde na jiném zařízení (nebo po smazání dat prohlížeče) načíst zpátky.
+
+1. Založ novou Google Tabulku.
+2. **Rozšíření → Apps Script**, smaž ukázkový kód a vlož obsah [tools/google-apps-script.gs](tools/google-apps-script.gs).
+3. V kódu změň `TOKEN` na vlastní tajné slovo.
+4. **Nasadit → Nové nasazení → Webová aplikace**, spustit jako *Já*, přístup *Kdokoli*. Povol přístup.
+5. Adresu (končí `/exec`) a tajné slovo vlož v aplikaci do **Nastavení → Záloha a přehled v Google Tabulce**,
+   ulož a klepni na **Odeslat teď**.
+
+Adresa i klíč se ukládají jen v prohlížeči na zařízení, ne do repozitáře. Bez klíče skript nic nezapíše ani nevrátí.
+Když je tablet offline, kola se zapíšou při dalším připojení.
 
 ## Pro rodiče
 
