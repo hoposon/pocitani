@@ -29,6 +29,28 @@ Všechno se ukládá do `localStorage` v zařízení.
   s minulým kolem (napoprvé, průměrný čas) a s minulým dnem.
 - **Velký cíl** (volitelný): hvězdičky ze všech kol se sčítají do jedné větší odměny, třeba výletu.
 
+## Příklady na sčítání a odčítání
+
+Nelosují se za běhu, ale z pevné banky [problems.js](problems.js) (asi 1 900 příkladů). Každý má jeden
+„učebnicový“ rozklad, který se ukazuje v nápovědě a ve vysvětlení:
+
+- **přes desítku** (jednociferné číslo): 47 + 8 = 47 + 3 + 5,
+- **dvojciferné přes desítku**: 47 + 38 = 47 + 30 + 8 = 77 + 8,
+- **přes stovku**: skok na kulatou stovku a zbytek, 315 − 90 = 315 − 15 − 75 (315 → 300 → 225),
+- **bez přechodu** (427 − 21, 340 + 50): rozklad nepomáhá, píše se jen výsledek.
+
+Trojciferné + trojciferné s přechodem v bance není (patří k písemnému sčítání).
+Okénka rozkladu jsou pomůcka: **rozhoduje výsledek**, a když Hugo rozklad vyplní, uzná se jakýkoli správný
+(315 − 10 − 80 stejně jako 315 − 15 − 75). Banku vytváří a ověřuje:
+
+```bash
+node tools/gen-problems.js
+node tools/check-problems.js
+```
+
+Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh i rozklad. Násobilka se losuje
+(je jen 100 spojů), slovní úlohy mají vlastní banku níže.
+
 ## Slovní úlohy
 
 Asi 70 % slovních úloh pochází z předgenerované banky v [word-problems.js](word-problems.js),

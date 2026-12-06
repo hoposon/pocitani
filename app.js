@@ -202,6 +202,7 @@ function loadState() {
     scenes: s.scenes || {},
     vouchers: s.vouchers || [],
     missed: s.missed || [],
+    recent: s.recent || [],
     errors: s.errors || {},
     stats: { rounds: 0, tasks: 0, first: 0, second: 0, failed: 0, ...(s.stats || {}) },
   };
@@ -279,39 +280,38 @@ function splitPlace(t) {
   return { big, u, mid: t.op === '+' ? t.a + big : t.a - big };
 }
 
+/* ---------- banka příkladů (problems.js, kontroluje tools/check-problems.js) ---------- */
+const BANK = (window.PROBLEMS || []).map(([a, op, b, kind, ...steps]) =>
+  ({ a, op, b, kind, steps, top: Math.max(a, op === '+' ? a + b : a - b) }));
+const BANK_KEY = new Map(BANK.map(p => [`${p.a}${p.op}${p.b}`, p]));
+
+/** Náhodný příklad z banky, přednostně takový, který v posledních kolech nebyl. */
+function fromBank(mode, filter) {
+  const pool = BANK.filter(filter);
+  if (!pool.length) return null;
+  const recent = new Set(S.recent);
+  const fresh = pool.filter(p => !recent.has(`${p.a}${p.op}${p.b}`));
+  const p = pick(fresh.length ? fresh : pool);
+  return makeTask(mode, p.op, p.a, p.b, { kind: p.kind, steps: p.steps });
+}
+
 function genDesitka(max = S.settings.desitkaMax) {
   const r = Math.random();
   const scope = max <= 20 ? 20 : max <= 100 ? (r < 0.45 ? 20 : 100) : (r < 0.3 ? 20 : r < 0.7 ? 100 : 500);
-  const op = Math.random() < 0.5 ? '+' : '-';
-  let a, b;
-  if (op === '+') {
-    do {
-      if (scope === 20) { a = rnd(2, 9); b = rnd(2, 9); } else { a = rnd(11, scope - 11); b = rnd(2, 9); }
-    } while (a % 10 === 0 || (a % 10) + b <= 10 || a + b > scope);
-  } else {
-    do {
-      if (scope === 20) { a = rnd(11, 18); b = rnd(2, 9); } else { a = rnd(21, scope - 1); b = rnd(2, 9); }
-    } while (a % 10 === 0 || a % 10 >= b);
-  }
-  return makeTask('desitka', op, a, b);
+  const lo = scope === 20 ? 0 : scope === 100 ? 20 : 100;
+  return fromBank('desitka', p => p.kind === 'ten' && p.top <= scope && p.top > lo)
+    || fromBank('desitka', p => p.kind === 'ten' && p.top <= Math.max(20, max));
 }
+
+// bez přechodu / přes desítku / dvojciferné přes desítku / přes stovku
+const ADDSUB_MIX = [['plain', 0.2], ['ten', 0.2], ['pv', 0.3], ['jump', 0.3]];
 
 function genAddSub(max = S.settings.addSubMax, mode = 'addsub') {
   max = Math.max(20, max);
-  const t = Math.random();
-  let x, y;
-  if (t < 0.3 || max < 40) {
-    y = rnd(2, 9); x = rnd(10, max - y);
-  } else if (t < 0.6) {
-    y = rnd(11, Math.min(99, max - 10)); x = rnd(10, max - y);
-  } else if (t < 0.8) {
-    y = 10 * rnd(1, Math.min(9, Math.floor((max - 10) / 10)));
-    x = Math.random() < 0.5 ? 10 * rnd(1, Math.floor((max - y) / 10)) : rnd(10, max - y);
-  } else {
-    y = max >= 200 ? rnd(100, max - 100) : rnd(11, max - 10);
-    x = rnd(Math.min(10, max - y), max - y);
-  }
-  return Math.random() < 0.5 ? makeTask(mode, '+', x, y) : makeTask(mode, '-', x + y, y);
+  let r = Math.random(), kind = 'plain';
+  for (const [k, w] of ADDSUB_MIX) { if ((r -= w) < 0) { kind = k; break; } }
+  return fromBank(mode, p => p.kind === kind && p.top <= max && (kind !== 'ten' || max <= 20 || p.top > 20))
+    || fromBank(mode, p => p.top <= max);
 }
 
 function genMul(mode = 'mul') {
@@ -382,23 +382,26 @@ function genForMode(mode) {
 
 function prepare(raw) {
   const t = { ...raw, expected: [raw.result], rozklad: false };
+  if ((t.op === '+' || t.op === '-') && !t.kind) {
+    // starší příklad z fronty opakování: druh a rozklad vezmeme z banky
+    const p = BANK_KEY.get(`${t.a}${t.op}${t.b}`);
+    t.kind = p ? p.kind : 'plain'; t.steps = p ? p.steps : [];
+  }
   const wants = (t.mode === 'desitka' && S.settings.rozklad) || (t.mode === 'addsub' && S.settings.rozkladAddSub);
   if (!wants) return t;
-  const sp = splitTen(t);
-  if (sp) {
+  const [s1, s2] = t.steps || [];
+  const go = (x, d) => (t.op === '+' ? x + d : x - d);
+  if (t.kind === 'ten') {
     // přes desítku: 43 − 8 = 43 − [3] − [5] = 40 − 5 = [35]
-    t.rozklad = 'ten'; t.expected = [sp.p1, sp.p2, t.result];
-  } else if (t.mode === 'addsub') {
-    const js = jumpSteps(t);
-    if (js && js.length > 1) {
-      // přes stovku skoky: 275 + 95 = 275 + [5] + [20] + [70] = [370], zastávky 275 → 280 → 300 se dopočítají
-      t.rozklad = 'jump'; t.jumps = js; t.expected = [...js.map(s => s[1]), t.result];
-      return t;
-    }
-    const pv = splitPlace(t);
-    // desítky a jednotky: 247 + 38 = 247 + [30] + [8] = [277] + 8 = [285]
-    if (pv) { t.rozklad = 'pv'; t.expected = [pv.big, pv.u, pv.mid, t.result]; }
+    t.rozklad = 'ten'; t.expected = [s1, s2, t.result];
+  } else if (t.kind === 'pv' && t.mode === 'addsub') {
+    // desítky a jednotky: 47 + 38 = 47 + [30] + [8] = [77] + 8 = [85]
+    t.rozklad = 'pv'; t.expected = [s1, s2, go(t.a, s1), t.result];
+  } else if (t.kind === 'jump' && t.mode === 'addsub') {
+    // přes stovku: 315 − 90 = 315 − [15] − [75] = [225], zastávka 300 se dopočítá
+    t.rozklad = 'jump'; t.jumps = [[t.a, s1, go(t.a, s1)], [go(t.a, s1), s2, t.result]]; t.expected = [s1, s2, t.result];
   }
+  // bez přechodu (427 − 21) rozklad nepomáhá: jen výsledek
   return t;
 }
 
@@ -430,6 +433,7 @@ function buildRound(mode, n) {
     add(pool.length && Math.random() < 0.3 ? { ...pool.pop().task } : genForMode(mode), false);
   }
   while (tasks.length < n) tasks.push(prepare(genForMode(mode))); // pojistka u velmi úzkého nastavení
+  S.recent = [...S.recent, ...tasks.map(t => t.key)].slice(-300);
   return shuffle(tasks);
 }
 
@@ -495,17 +499,10 @@ function genForSkill(key, mode) {
   if (kind === 'ten') {
     const op = p[0], u = +p[1], b = +p[2];
     const md = mode === 'addsub' ? 'addsub' : 'desitka';
-    const max = md === 'addsub' ? S.settings.addSubMax : S.settings.desitkaMax;
-    const lo = op === '-' ? 1 : 0;
-    const hi = Math.max(lo, Math.floor((max - u - (op === '+' ? b : 0)) / 10));
-    return makeTask(md, op, 10 * rnd(lo, hi) + u, b);
+    const max = Math.max(20, md === 'addsub' ? S.settings.addSubMax : S.settings.desitkaMax);
+    return fromBank(md, x => x.kind === 'ten' && x.op === op && x.a % 10 === u && x.b === b && x.top <= max);
   }
-  if (kind === 'jump' && S.settings.addSubMax >= 120) {
-    for (let i = 0; i < 500; i++) {
-      const t = genAddSub(S.settings.addSubMax, 'addsub');
-      if (t.op === p[0] && needsJump(t)) return t;
-    }
-  }
+  if (kind === 'jump') return fromBank('addsub', x => x.kind === 'jump' && x.op === p[0] && x.top <= S.settings.addSubMax);
   return null;
 }
 
@@ -584,23 +581,14 @@ function needsJump(t) {
   return t.op === '+' ? a2 + b2 >= 100 : a2 < b2;
 }
 
-/** Skoky po kulatých číslech: 275 + 95 → 275 + 5 = 280, 280 + 20 = 300, 300 + 70 = 370. */
+/** Skok přes stovku: nejdřív na kulatou stovku, pak zbytek (275 + 95 → 300 → 370, 315 − 90 → 300 → 225). */
 function jumpSteps(t) {
+  if (t.jumps) return t.jumps;
   if (!needsJump(t)) return null;
-  const plus = t.op === '+';
-  const round = t.b % 10 === 0; // u kulatého čísla jednotky necháme být (316 − 40: 316 → 306 → 276)
-  let cur = t.a, rem = t.b;
-  const steps = [];
-  const go = d => { const to = plus ? cur + d : cur - d; steps.push([cur, d, to]); cur = to; rem -= d; };
-  if (!round && cur % 10) { const d = plus ? 10 - cur % 10 : cur % 10; if (d <= rem) go(d); }
-  const tens = cur % 100 - (round ? cur % 10 : 0);
-  if (tens > 0) { const d = plus ? 100 - tens : tens; if (d <= rem) go(d); }
-  if (rem > 0) {
-    // od kulaté stovky se přičítá snadno (300 + 70, 300 + 170); odčítá se po stovkách, desítkách a jednotkách
-    if (plus) go(rem);
-    else [Math.floor(rem / 100) * 100, Math.floor(rem % 100 / 10) * 10, rem % 10].filter(Boolean).forEach(go);
-  }
-  return steps;
+  const go = (x, d) => (t.op === '+' ? x + d : x - d);
+  const r = t.a % 100, d1 = t.op === '+' ? 100 - r : r;
+  if (!r || d1 >= t.b) return null;
+  return [[t.a, d1, go(t.a, d1)], [go(t.a, d1), t.b - d1, go(t.a, t.b)]];
 }
 
 function explainAddSub(t) {
@@ -611,7 +599,7 @@ function explainAddSub(t) {
   const pv = splitPlace(t);
   const js = jumpSteps(t);
   if (js && js.length > 1) {
-    L.push(`Skáčeme po kulatých číslech: <b>${[t.a, ...js.map(s => s[2])].join(' → ')}</b>`);
+    L.push(`Skočíme na kulatou stovku: <b>${[t.a, ...js.map(s => s[2])].join(' → ')}</b>`);
     for (const [from, d, to] of js) L.push(`${from} ${o} ${d} = <b>${to}</b>`);
     L.push(`<span class="chain">${t.a} ${o} ${t.b} = ${t.a} ${o} ${js.map(s => s[1]).join(` ${o} `)} = ${t.result}</span>`);
     const same = pv && js.length === 2 && js[0][1] === pv.big && js[1][1] === pv.u;
@@ -665,7 +653,7 @@ function hint(t) {
     return `💡 ${t.b} = ${pv.big} + ${pv.u}. Nejdřív ${verb} ${pv.big}: ${t.a} ${OPS[t.op]} ${pv.big} = ? Potom ${verb} ${pv.u}.`;
   }
   const js = jumpSteps(t);
-  if (js && js.length > 1) return `💡 Skákej po kulatých číslech: ${[t.a, ...js.slice(0, -1).map(s => s[2])].join(' → ')} → ?`;
+  if (js && js.length > 1) return `💡 Skoč na kulatou stovku: ${[t.a, ...js.slice(0, -1).map(s => s[2])].join(' → ')} → ?`;
   if (pv) return `💡 Rozděl ${t.b} na ${pv.big} a ${pv.u}. Nejdřív ${verb} ${pv.big}.`;
   if (t.op === '+' || t.op === '-') return t.b >= 10 ? '💡 Počítej jen se stovkami a desítkami, jednotky se nemění.' : '💡 Podívej se na jednotky.';
   if (t.op === '×') {
@@ -767,7 +755,7 @@ function renderTask() {
     html = `${n(t.a)}${op(o)}${n(t.b)}${brk}${op('=')}${n(t.a)}` +
       t.jumps.map((_, i) => `${op(o)}${box(i)}`).join('') + `${brk}${op('=')}${box(k)}` +
       `${brk}<span class="stops" id="stops"></span>`;
-    $('#taskHelp').textContent = `Skákej po kulatých číslech: nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} jen tolik, abys byl na celé desítce nebo stovce.`;
+    $('#taskHelp').textContent = `Skoč přes stovku: nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} jen tolik, abys byl na celé stovce, pak zbytek.`;
   } else if (t.mode === 'word') {
     html = `${op('=')}${box(0)}`;
     $('#taskHelp').textContent = '';
@@ -885,8 +873,8 @@ function submit() {
   const t = cur();
   const n = t.expected.length;
   const empty = [...Array(n).keys()].filter(i => !G.locked[i] && !G.values[i]);
-  if (empty.length) {
-    // OK funguje jako „další okénko“, dokud nejsou všechna vyplněná
+  if (empty.includes(n - 1)) {
+    // OK funguje jako „další okénko“, dokud není napsaný výsledek (rozklad je pomůcka, výsledek stačí)
     const after = empty.find(i => i > G.active);
     G.active = after !== undefined ? after : empty[0];
     updateBoxes();
@@ -898,10 +886,29 @@ function submit() {
   evaluate(false);
 }
 
+/** Co je v okénkách dobře. Rozklad se uzná jakýkoli, který dává dohromady druhé číslo (15 + 75 i 10 + 80). */
+function judge(t) {
+  const num = i => (G.values[i] ? parseInt(G.values[i], 10) : null);
+  const last = t.expected.length - 1;
+  const ok = t.expected.map((e, i) => num(i) === e);
+  ok[last] = num(last) === t.result;
+  if (t.rozklad) {
+    const nParts = t.rozklad === 'pv' ? 2 : last;
+    const parts = [...Array(nParts).keys()].map(num);
+    const good = parts.every(x => x > 0) && parts.reduce((a, x) => a + x, 0) === t.b;
+    for (let i = 0; i < nParts; i++) ok[i] = good;
+    // když celek nesedí, aspoň první skok na kulaté číslo (275 + 25 → 300) zůstane uznaný
+    const land = t.rozklad === 'jump' ? 100 : 10;
+    if (!good && parts[0] > 0 && parts[0] < t.b) ok[0] = t.rozklad === 'pv' ? parts[0] === t.b - t.b % 10 : (t.op === '+' ? t.a + parts[0] : t.a - parts[0]) % land === 0;
+    if (t.rozklad === 'pv') ok[2] = parts[0] > 0 && num(2) === (t.op === '+' ? t.a + parts[0] : t.a - parts[0]);
+  }
+  return ok;
+}
+
 function evaluate(timeout) {
-  const t = cur();
-  const ok = t.expected.map((e, i) => parseInt(G.values[i], 10) === e);
-  if (!timeout && ok.every(Boolean)) return onCorrect();
+  const ok = judge(cur());
+  // správný výsledek stačí, i bez rozkladu
+  if (!timeout && ok[ok.length - 1]) return onCorrect(ok);
   onWrong(ok, timeout);
 }
 
@@ -911,17 +918,17 @@ function markBoxes(ok) {
   $$('#task .box').forEach(b => {
     const i = +b.dataset.i;
     b.classList.remove('good', 'bad');
-    if (G.values[i]) b.classList.add(ok[i] ? 'good' : 'bad');
+    if (G.values[i] && ok[i] !== undefined) b.classList.add(ok[i] ? 'good' : 'bad');
   });
 }
 
 const PRAISE = ['Výborně!', 'Super!', 'Paráda!', 'Správně!', 'Bomba!', 'Jsi borec!', 'Skvělé!', 'Přesně tak!'];
 
-function onCorrect() {
+function onCorrect(ok) {
   stopTimer();
   const score = G.attempt === 1 ? 2 : 1;
   G.phase = 'feedback';
-  markBoxes(cur().expected.map(() => true));
+  markBoxes(ok.map(x => x || undefined)); // špatně rozložené necháme bez barvy, výsledek platí
   updateBoxes();
   const msg = $('#msg');
   msg.className = 'msg good';
