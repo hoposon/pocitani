@@ -51,6 +51,15 @@ node tools/check-problems.js
 Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh i rozklad. Násobilka se losuje
 (je jen 100 spojů), slovní úlohy mají vlastní banku níže.
 
+## Bonusové příklady a hry
+
+- **Sčítání a odčítání** jde nejvýš do 100. Příklady do 500 jsou **bonusové**: bez rozkladu a bez časovače,
+  mají vlastní dlaždici (normální kolo s heslem a odměnou) a po kole se občas (výchozí 40 %) nabídne
+  jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 2 minuty). Nastavuje se v nastavení pro rodiče.
+- **Hry s čísly** ([games.js](games.js)), bez odměn, jen rekordy a srovnání s minulou hrou:
+  - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100),
+  - **Obchod / Velký obchod**: spočítat, kolik nákup stojí a kolik zákazníkovi vrátit (do 20 a do 100 Kč).
+
 ## Slovní úlohy
 
 Asi 70 % slovních úloh pochází z předgenerované banky v [word-problems.js](word-problems.js),

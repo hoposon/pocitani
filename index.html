@@ -42,7 +42,12 @@
     <button class="mode" data-mode="addsub">
       <span class="mode-emoji">➕➖</span>
       <span class="mode-title">Sčítání a odčítání</span>
-      <span class="mode-sub" id="addsubSub">do 500</span>
+      <span class="mode-sub" id="addsubSub">do 100</span>
+    </button>
+    <button class="mode mode-bonus" data-mode="bonus">
+      <span class="mode-emoji">⭐</span>
+      <span class="mode-title">Bonusové příklady</span>
+      <span class="mode-sub">do 500, bez časovače</span>
     </button>
     <button class="mode" data-mode="mul">
       <span class="mode-emoji">✖️</span>
@@ -58,6 +63,11 @@
       <span class="mode-emoji">🎲</span>
       <span class="mode-title">Míchanice</span>
       <span class="mode-sub">od všeho trochu</span>
+    </button>
+    <button class="mode mode-games" data-go="games">
+      <span class="mode-emoji">🕹️</span>
+      <span class="mode-title">Hry s čísly</span>
+      <span class="mode-sub">Desítky, Obchod</span>
     </button>
   </div>
 </section>
@@ -112,12 +122,74 @@
     <button class="chest" id="chest" aria-label="Otevřít odměnu">🎁</button>
     <p class="chest-hint" id="chestHint">Klepni na dárek a otevři ho!</p>
     <div id="rewardBody" class="reward-body" hidden></div>
+    <div class="bonus-offer" id="bonusOffer" hidden></div>
     <div class="reward-actions" id="rewardActions" hidden>
       <button class="btn btn-primary" id="btnAgain">Hrát znovu 🔁</button>
       <button class="btn" id="btnHome">Domů 🏠</button>
     </div>
   </div>
   <div id="confetti" class="confetti"></div>
+</section>
+
+<!-- ============ HRY S ČÍSLY ============ -->
+<section id="games" class="screen" hidden>
+  <header class="sub-head">
+    <button class="icon-btn" data-go="home" aria-label="Zpět">←</button>
+    <h2>Hry s čísly</h2>
+  </header>
+  <div class="modes">
+    <button class="mode" data-play="tiles10">
+      <span class="mode-emoji">🔟</span><span class="mode-title">Desítky</span>
+      <span class="mode-sub">Klepni na dvě čísla, která dají dohromady 10. Máš minutu!</span><span class="best" data-best="tiles10"></span>
+    </button>
+    <button class="mode" data-play="tiles100">
+      <span class="mode-emoji">💯</span><span class="mode-title">Stovky</span>
+      <span class="mode-sub">Dvojice, které dají 100 (35 + 65). Máš minutu!</span><span class="best" data-best="tiles100"></span>
+    </button>
+    <button class="mode" data-play="shop20">
+      <span class="mode-emoji">🛒</span><span class="mode-title">Obchod</span>
+      <span class="mode-sub">Prodáváš za drobné, do 20 Kč</span><span class="best" data-best="shop20"></span>
+    </button>
+    <button class="mode" data-play="shop100">
+      <span class="mode-emoji">🏪</span><span class="mode-title">Velký obchod</span>
+      <span class="mode-sub">Nákupy do 100 Kč, vracíš z padesátky a stovky</span><span class="best" data-best="shop100"></span>
+    </button>
+  </div>
+</section>
+
+<section id="tiles" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="tiles-target" id="tilesTarget"></div>
+    <div class="score" id="tilesScore">⭐ 0</div>
+  </header>
+  <div class="timer"><div class="timer-fill" id="tilesTimer"></div></div>
+  <div class="msg" id="tilesMsg"></div>
+  <div class="tiles-board" id="tilesBoard"></div>
+  <div class="game-end" id="tilesEnd" hidden></div>
+</section>
+
+<section id="shop" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="path" id="shopPath"></div>
+    <div class="score" id="shopScore">⭐ 0</div>
+  </header>
+  <main class="task-area">
+    <div class="shop-customer" id="shopCustomer"></div>
+    <div class="shop-items" id="shopItems"></div>
+    <div class="task shop-q" id="shopQ"></div>
+    <div class="msg" id="shopMsg"></div>
+    <div class="game-end" id="shopEnd" hidden></div>
+  </main>
+  <div class="keypad" id="shopKeypad">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="back" class="k-back" aria-label="Smazat">⌫</button>
+    <button data-k="0">0</button>
+    <button data-k="ok" class="k-ok">OK</button>
+  </div>
 </section>
 
 <!-- ============ ALBUM ============ -->
@@ -187,8 +259,17 @@
 
     <fieldset>
       <legend>Sčítání a odčítání</legend>
-      <label>Do kolika <input name="addSubMax" type="number" min="20" max="1000" step="10"></label>
-      <label class="check"><input name="rozkladAddSub" type="checkbox"> Psát rozklad (247 + ▢ + ▢ = ▢ + 8 = ▢, přes stovku skoky 275 + ▢ + ▢ + ▢), čas ×2 a víc</label>
+      <label>Do kolika (nejvýš 100) <input name="addSubMax" type="number" min="20" max="100" step="10"></label>
+      <label class="check"><input name="rozkladAddSub" type="checkbox"> Psát rozklad (47 + ▢ + ▢ = ▢ + 8 = ▢), čas ×2</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Bonusové příklady (do 500)</legend>
+      <p class="note">Bez rozkladu a bez časovače. Mají vlastní dlaždici na úvodní obrazovce a po kole se občas nabídne jeden navíc.</p>
+      <label class="check"><input name="bonus" type="checkbox"> Nabízet po kole bonusový příklad</label>
+      <label>Jak často (% kol) <input name="bonusChance" type="number" min="0" max="100" step="5"></label>
+      <label>Odměna v penězích (Kč) <input name="bonusMoney" type="number" min="0" max="100"></label>
+      <label>Odměna v čase (minuty, YouTube nebo hraní) <input name="bonusMin" type="number" min="0" max="60" step="0.25"></label>
     </fieldset>
 
     <fieldset>
@@ -269,5 +350,6 @@
 <script src="problems.js"></script>
 <script src="cars.js"></script>
 <script src="app.js"></script>
+<script src="games.js"></script>
 </body>
 </html>

@@ -157,7 +157,11 @@ const DEFAULT_SETTINGS = {
   desitkaMax: 100,
   rozklad: true,
   rozkladAddSub: true,
-  addSubMax: 500,
+  addSubMax: 100,
+  bonus: true,       // po kole občas nabídnout bonusový příklad
+  bonusChance: 40,   // v procentech
+  bonusMoney: 2,     // Kč za bonusový příklad
+  bonusSec: 120,     // vteřiny YouTube / hraní za bonusový příklad
   mulRows: [2, 3, 4, 5, 6, 7, 8, 9, 10],
   mulDivision: false,
   wordMax: 100,
@@ -179,6 +183,7 @@ function loadState() {
   try { s = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { /* prázdné */ }
   const set = s.settings || {};
   delete set.videoMax; delete set.gameMax; // dřív minuty, teď vteřiny (videoSec, gameSec)
+  if (set.addSubMax > 100) set.addSubMax = 100; // nad 100 jsou teď bonusové příklady
   const k = s.timeInSec ? 1 : 60;           // starší konta byla v minutách
   return {
     settings: { ...DEFAULT_SETTINGS, ...set, rewards: { ...DEFAULT_SETTINGS.rewards, ...(set.rewards || {}) } },
@@ -201,6 +206,7 @@ function loadState() {
     stickers: s.stickers || {},
     scenes: s.scenes || {},
     cars: s.cars || {},
+    games: { best: {}, last: {}, ...(s.games || {}) },
     vouchers: s.vouchers || [],
     missed: s.missed || [],
     recent: s.recent || [],
@@ -304,6 +310,11 @@ function genDesitka(max = S.settings.desitkaMax) {
     || fromBank('desitka', p => p.kind === 'ten' && p.top <= Math.max(20, max));
 }
 
+/** Bonusový příklad: do 500, bez rozkladu a bez časovače. */
+function genBonus() {
+  return fromBank('bonus', p => p.top > 100 && p.top <= 500);
+}
+
 // bez přechodu / přes desítku / dvojciferné přes desítku / přes stovku
 const ADDSUB_MIX = [['plain', 0.2], ['ten', 0.2], ['pv', 0.3], ['jump', 0.3]];
 
@@ -378,6 +389,7 @@ function genForMode(mode) {
   if (mode === 'desitka') return genDesitka();
   if (mode === 'addsub') return genAddSub();
   if (mode === 'word') return genWord();
+  if (mode === 'bonus') return genBonus();
   return genMul();
 }
 
@@ -428,7 +440,8 @@ function buildRound(mode, n) {
   // 1) co mu nešlo a je na řadě k zopakování (nejvýš 40 % kola)
   for (const key of dueSkills(mode).slice(0, Math.ceil(n * 0.4))) add(genForSkill(key, mode), true);
   // 2) přesně ty příklady, které minule nevyšly, a nové příklady
-  const pool = shuffle(S.missed.filter(m => mode === 'mix' || m.task.mode === mode));
+  const pool = shuffle(S.missed.filter(m => (mode === 'mix' ? m.task.mode !== 'bonus' : m.task.mode === mode) &&
+    (m.task.mode !== 'addsub' || Math.max(m.task.a, m.task.result) <= S.settings.addSubMax)));
   let guard = 0;
   while (tasks.length < n && guard++ < 2000) {
     add(pool.length && Math.random() < 0.3 ? { ...pool.pop().task } : genForMode(mode), false);
@@ -446,7 +459,7 @@ function buildRound(mode, n) {
 const DAY = 864e5;
 const BOX_WAIT = [0, 0, DAY, 3 * DAY, 7 * DAY];
 const LEARNED = 3;
-const SKILL_MODES = { mul: ['mul', 'mix'], ten: ['desitka', 'addsub', 'mix'], jump: ['addsub', 'mix'] };
+const SKILL_MODES = { mul: ['mul', 'mix'], ten: ['desitka', 'addsub', 'mix'], jump: ['bonus'] };
 
 function skillOf(t) {
   if (t.op === '×' || t.op === ':') {
@@ -503,7 +516,7 @@ function genForSkill(key, mode) {
     const max = Math.max(20, md === 'addsub' ? S.settings.addSubMax : S.settings.desitkaMax);
     return fromBank(md, x => x.kind === 'ten' && x.op === op && x.a % 10 === u && x.b === b && x.top <= max);
   }
-  if (kind === 'jump') return fromBank('addsub', x => x.kind === 'jump' && x.op === p[0] && x.top <= S.settings.addSubMax);
+  if (kind === 'jump') return fromBank('bonus', x => x.kind === 'jump' && x.op === p[0]);
   return null;
 }
 
@@ -816,6 +829,7 @@ function updateBoxes() {
 }
 
 function timeFor(t) {
+  if (t.mode === 'bonus') return 0; // bonusové příklady nemají časovač
   const base = S.settings.timeLimit;
   if (!base) return 0;
   const k = t.rozklad === 'jump' ? Math.max(2, t.expected.length / 2) : t.rozklad === 'pv' ? 2 : t.rozklad ? 1.5 : 1;
@@ -1018,7 +1032,7 @@ function record(score) {
 function advance() {
   if (!G) return;
   G.idx++;
-  if (G.idx >= G.tasks.length) finishRound();
+  if (G.idx >= G.tasks.length) { if (G.single) finishBonus(); else finishRound(); }
   else nextTask();
 }
 
@@ -1123,6 +1137,7 @@ function openReward(guessed) {
   $('#chestHint').hidden = false;
   $('#rewardBody').hidden = true;
   $('#rewardActions').hidden = true;
+  $('#bonusOffer').hidden = true;
   $('#confetti').innerHTML = '';
   chest.onclick = () => {
     chest.onclick = null;
@@ -1258,6 +1273,56 @@ function revealReward(got, max) {
   if (type === 'puzzle') setTimeout(() => $$('#rewardBody .tile-cover.new').forEach((el, i) => setTimeout(() => el.classList.add('open'), i * 400)), 400);
   $$('#rewardBody [data-riddle]').forEach(b => b.onclick = () => { b.hidden = true; b.nextElementSibling.hidden = false; });
   syncSend(roundRow(got, max));
+  offerBonus();
+}
+
+/* ---------- bonusový příklad po kole: těžší, bez časovače, odměna navíc ---------- */
+const bonusAmount = k => (k === 'money' ? S.settings.bonusMoney : S.settings.bonusSec);
+
+function offerBonus() {
+  const box = $('#bonusOffer');
+  box.hidden = true;
+  if (!S.settings.bonus || G.mode === 'bonus' || Math.random() * 100 >= S.settings.bonusChance) return;
+  const types = Object.keys(BANKS).filter(k => S.settings.rewards[k] && bonusAmount(k) > 0);
+  if (!types.length) return;
+  const type = pick(types), amount = bonusAmount(type), b = BANKS[type];
+  box.innerHTML = `<b>⭐ Bonusový příklad!</b><span>Je těžší, ale nemá časovač. Když ho spočítáš, dostaneš navíc <b>${b.fmt(amount)}${b.what}</b>.</span>` +
+    `<button class="btn btn-primary" id="btnBonus">Zkusím to! 💪</button>`;
+  box.hidden = false;
+  $('#btnBonus').onclick = () => startBonus(type, amount);
+}
+
+function startBonus(type, amount) {
+  const prevMode = G.mode;
+  G = {
+    mode: 'bonus', prevMode, single: { type, amount }, word: '★', letters: ['★'],
+    tasks: [prepare(genBonus())], idx: 0, results: [], attempt: 1,
+    values: [], locked: [], active: 0, phase: 'answer', timer: null,
+  };
+  show('game');
+  nextTask();
+}
+
+function finishBonus() {
+  stopTimer();
+  const { type, amount } = G.single, b = BANKS[type];
+  const ok = G.results.length && G.results[0].score > 0;
+  if (ok) { S[type] += amount; S[type + 'Total'] += amount; }
+  G.rewardLog = ok ? `⭐ bonus ${b.short(amount)}${b.what}` : '⭐ bonus nevyšel';
+  save();
+  show('reward');
+  $('#rewardTitle').textContent = ok ? 'Bonus je tvůj! 🎉' : 'Bonus tentokrát nevyšel';
+  $('#summary').innerHTML = '';
+  $('#chest').hidden = true; $('#chestHint').hidden = true; $('#bonusOffer').hidden = true;
+  const body = $('#rewardBody');
+  body.innerHTML = ok
+    ? `<div class="big-reward">${b.icon}</div><h3>+ ${b.fmt(amount)}${b.what}</h3><p>${b.where} <b>${b.fmt(S[type])}</b>.</p>`
+    : `<div class="big-reward">💪</div><h3>Nevadí, bonusové příklady jsou těžké.</h3><p>Příště to vyjde!</p>`;
+  body.hidden = false;
+  $('#rewardActions').hidden = false;
+  if (ok) { SFX.reward(); confetti(80); }
+  syncSend(roundRow(ok ? 2 : 0, 2));
+  G.mode = G.prevMode; // „Hrát znovu“ pokračuje v tom, co hrál předtím
 }
 
 function sceneHtml(scene, withTiles) {
@@ -1489,7 +1554,7 @@ function roundCompare() {
 }
 
 /* ---------- záloha a přehled v Google Tabulce (Apps Script, viz README) ---------- */
-const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', mix: 'Míchanice' };
+const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', mix: 'Míchanice', bonus: 'Bonusové' };
 function roundRow(got, max) {
   const d = new Date();
   return {
@@ -1643,6 +1708,10 @@ function openSettings() {
   f.wordInMix.checked = s.wordInMix;
   f.moneyMax.value = s.moneyMax;
   f.videoMax.value = s.videoSec / 60;
+  f.bonus.checked = s.bonus;
+  f.bonusChance.value = s.bonusChance;
+  f.bonusMoney.value = s.bonusMoney;
+  f.bonusMin.value = s.bonusSec / 60;
   f.gameMax.value = s.gameSec / 60;
   f.rw_puzzle.checked = s.rewards.puzzle;
   f.rw_riddle.checked = s.rewards.riddle;
@@ -1700,7 +1769,7 @@ function saveSettings(e) {
     desitkaMax: +f.desitkaMax.value,
     rozklad: f.rozklad.checked,
     rozkladAddSub: f.rozkladAddSub.checked,
-    addSubMax: clamp(f.addSubMax.value, 20, 1000, 500),
+    addSubMax: clamp(f.addSubMax.value, 20, 100, 100),
     mulRows: rows.length ? rows : DEFAULT_SETTINGS.mulRows,
     mulDivision: f.mulDivision.checked,
     wordMax: clamp(f.wordMax.value, 20, 500, 100),
@@ -1708,6 +1777,10 @@ function saveSettings(e) {
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
     videoSec: minToSec(f.videoMax.value, 60),
     gameSec: minToSec(f.gameMax.value, 60),
+    bonus: f.bonus.checked,
+    bonusChance: clamp(f.bonusChance.value, 0, 100, 40),
+    bonusMoney: clamp(f.bonusMoney.value, 0, 100, 2),
+    bonusSec: minToSec(f.bonusMin.value, 120),
     rewards: {
       money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked,
       picture: f.rw_picture.checked, voucher: f.rw_voucher.checked, puzzle: f.rw_puzzle.checked, riddle: f.rw_riddle.checked,
