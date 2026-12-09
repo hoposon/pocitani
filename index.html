@@ -131,7 +131,7 @@
     🎮 Hraní na tabletu: <b id="albumGame">0 minut</b></div>
   <div class="tabs">
     <button class="tab active" data-tab="stickers">Nálepky</button>
-    <button class="tab" data-tab="scenes">Obrázky</button>
+    <button class="tab" data-tab="cars">🏎️ Garáž</button>
     <button class="tab" data-tab="vouchers">Poukázky</button>
   </div>
   <div id="albumBody" class="album-body"></div>
@@ -212,8 +212,8 @@
       <label class="check"><input name="rw_game" type="checkbox"> Čas na hraní na tabletu</label>
       <label>Maximum za kolo (minuty, např. 1 nebo 0,5) <input name="gameMax" type="number" min="0" max="60" step="0.25"></label>
       <label class="check"><input name="rw_sticker" type="checkbox"> Nálepky do alba</label>
-      <label class="check"><input name="rw_picture" type="checkbox"> Tajný obrázek</label>
-      <label class="check"><input name="rw_puzzle" type="checkbox"> Skládačka (dílky obrázku sbírané přes víc kol)</label>
+      <label class="check"><input name="rw_picture" type="checkbox"> Tajné auto (za bezchybné kolo jde do garáže)</label>
+      <label class="check"><input name="rw_puzzle" type="checkbox"> Skládačka (auto po dílcích sbírané přes víc kol)</label>
       <label class="check"><input name="rw_riddle" type="checkbox"> Hádanky</label>
       <label class="check"><input name="rw_voucher" type="checkbox"> Poukázky (za ≥ 80 % hvězdiček)</label>
       <label>Poukázky (jedna na řádek) <textarea name="vouchers" rows="5"></textarea></label>
@@ -267,6 +267,7 @@
 
 <script src="word-problems.js"></script>
 <script src="problems.js"></script>
+<script src="cars.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

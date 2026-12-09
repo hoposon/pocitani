@@ -200,6 +200,7 @@ function loadState() {
     lastSync: s.lastSync || 0,
     stickers: s.stickers || {},
     scenes: s.scenes || {},
+    cars: s.cars || {},
     vouchers: s.vouchers || [],
     missed: s.missed || [],
     recent: s.recent || [],
@@ -1189,8 +1190,8 @@ function revealReward(got, max) {
   if (type === 'puzzle') {
     const res = givePuzzle(r);
     html = res.html;
-    G.rewardLog = `🧩 ${res.got} ${plural(res.got, ['dílek', 'dílky', 'dílků'])} skládačky`;
-    if (res.got < 3) could = `Kdybys všechno spočítal napoprvé, dostal bys <b>3 dílky</b> skládačky.`;
+    G.rewardLog = `🧩 ${res.got} ${plural(res.got, ['dílek', 'dílky', 'dílků'])} auta`;
+    if (res.got < 3) could = `Kdybys všechno spočítal napoprvé, dostal bys <b>3 dílky</b> auta.`;
   }
 
   if (type === 'riddle') {
@@ -1211,14 +1212,16 @@ function revealReward(got, max) {
   }
 
   if (type === 'picture') {
-    const scene = pick(SCENES);
-    html = `<h3>Tajný obrázek: ${esc(scene.title)}</h3>${sceneHtml(scene, true)}`;
+    // čím lepší kolo, tím větší šance na vzácné a legendární auto
+    const car = pickCar(perfect ? { common: 3, rare: 4, legend: 3 } : r >= 0.7 ? { common: 4, rare: 3, legend: 1 } : { common: 5, rare: 2 });
+    G.rewardLog = `🏎️ tajné auto ${car.name}${perfect ? ' (do garáže)' : ''}`;
+    html = `<h3>Tajné auto!</h3>${carCard(car, { tiles: resultTiles() })}`;
     if (perfect) {
-      const isNew = !S.scenes[scene.id];
-      S.scenes[scene.id] = true;
-      html += `<p>Celý obrázek! ${isNew ? '<b>Uložil se ti do alba.</b>' : 'Tenhle už v albu máš.'}</p>`;
+      const isNew = !S.cars[car.id];
+      S.cars[car.id] = (S.cars[car.id] || 0) + 1;
+      html += `<p>Celé auto! ${isNew ? `<b>${esc(car.name)} je teď v tvé garáži.</b> 🏁` : 'Tohle už v garáži máš.'}</p>`;
     } else {
-      could = `Kdybys všechno spočítal napoprvé, viděl bys <b>celý obrázek</b> a uložil by se ti do alba.`;
+      could = `Kdybys všechno spočítal napoprvé, viděl bys <b>celé auto</b> a ${esc(car.name)} by bylo <b>tvoje</b>.`;
     }
   }
 
@@ -1240,7 +1243,7 @@ function revealReward(got, max) {
   if (perfect) html = `<div class="perfect">🌟 Všechno napoprvé! Plná odměna! 🌟</div>` + html;
   if (could) html += `<div class="could">🤔 ${could}<br><span>Příště to zkus napoprvé! 💪</span></div>`;
   html += goalHtml(got, max);
-  if (!G.rewardLog) G.rewardLog = { sticker: '⭐ nálepka', picture: '🖼️ obrázek', voucher: '🎟️ poukázka' }[type] || type;
+  if (!G.rewardLog) G.rewardLog = { sticker: '⭐ nálepka', picture: '🏎️ tajné auto', voucher: '🎟️ poukázka' }[type] || type;
 
   save();
   $('#chest').hidden = true;
@@ -1260,8 +1263,13 @@ function revealReward(got, max) {
 function sceneHtml(scene, withTiles) {
   const items = scene.items.map(([e, x, y, s]) =>
     `<span style="left:${x}%;top:${y}%;font-size:${s}cqw">${e}</span>`).join('');
+  return `<div class="scene" style="background:${scene.bg}">${items}${withTiles ? resultTiles() : ''}</div>`;
+}
+
+/** Políčka přes obrázek: odkryté za napoprvé, rozmazané za napodruhé, zakryté za nevyšlo. */
+function resultTiles() {
   let tiles = '';
-  if (withTiles) {
+  {
     const n = G.results.length;
     const cols = n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 4;
     const rows = Math.ceil(n / cols);
@@ -1270,8 +1278,31 @@ function sceneHtml(scene, withTiles) {
     tiles = `<div class="tiles" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">` +
       states.map(s => `<div class="tile-cover" data-s="${s}">?</div>`).join('') + '</div>';
   }
-  return `<div class="scene" style="background:${scene.bg}">${items}${tiles}</div>`;
+  return tiles;
 }
+
+/* ---------- sbírka supersportů (cars.js) ---------- */
+const CARS = window.CARS || [];
+const TIER = { common: { label: 'Běžné', icon: '🚗' }, rare: { label: 'Vzácné', icon: '💜' }, legend: { label: 'Legendární', icon: '👑' } };
+
+/** Auto podle vah vzácnosti; přednostně takové, které ještě v garáži není. */
+function pickCar(weights) {
+  const tiers = Object.keys(weights).filter(t => weights[t] > 0);
+  let x = Math.random() * tiers.reduce((s, t) => s + weights[t], 0), tier = tiers[0];
+  for (const t of tiers) { if ((x -= weights[t]) <= 0) { tier = t; break; } }
+  const pool = CARS.filter(c => c.tier === tier);
+  const fresh = pool.filter(c => !S.cars[c.id]);
+  return pick(fresh.length ? fresh : pool);
+}
+
+function carCard(car, { tiles = '' } = {}) {
+  const t = TIER[car.tier];
+  return `<div class="car-card ${car.tier}"><div class="car-photo" style="background-image:url('${car.img}')">${tiles}</div>
+    <div class="car-info"><b>${esc(car.name)}</b><span class="tier-badge">${t.icon} ${t.label}</span>
+    <span class="car-stats">🏁 ${car.kmh} km/h · 🐎 ${car.hp} koní</span></div></div>`;
+}
+
+const carCredit = c => `📷 <a href="${c.source}" target="_blank" rel="noopener">${esc(c.author)}</a>, ${esc(c.license)}`;
 
 function revealTiles() {
   $$('#rewardBody .tile-cover').forEach((el, i) => {
@@ -1295,11 +1326,11 @@ function confetti(n) {
 
 /* ---------- skládačka: 9 dílků, sbírá se přes víc kol ---------- */
 function givePuzzle(r) {
-  if (!S.puzzle || !SCENES.find(x => x.id === S.puzzle.id)) {
-    const free = SCENES.filter(x => !S.scenes[x.id]);
-    S.puzzle = { id: pick(free.length ? free : SCENES).id, have: [] };
+  if (!S.puzzle || !CARS.find(c => c.id === S.puzzle.id)) {
+    // rozdělaná skládačka ze starého obrázku: dílky zůstanou, jen se z ní stane auto
+    S.puzzle = { id: pickCar({ common: 5, rare: 3, legend: 1 }).id, have: S.puzzle ? S.puzzle.have : [] };
   }
-  const scene = SCENES.find(x => x.id === S.puzzle.id);
+  const car = CARS.find(c => c.id === S.puzzle.id);
   const got = r === 1 ? 3 : r >= 0.7 ? 2 : r >= 0.4 ? 1 : 0;
   const missing = shuffle([...Array(9).keys()].filter(i => !S.puzzle.have.includes(i)));
   const fresh = missing.slice(0, got);
@@ -1307,14 +1338,12 @@ function givePuzzle(r) {
   S.puzzle.have.push(...fresh);
   const covers = [...Array(9).keys()].map(i => old.includes(i) ? '<div class="tile-cover open"></div>'
     : fresh.includes(i) ? '<div class="tile-cover new">✨</div>' : '<div class="tile-cover">🧩</div>').join('');
-  let html = `<h3>${got ? `${got} ${plural(got, ['nový dílek', 'nové dílky', 'nových dílků'])} skládačky!` : 'Dílek tentokrát utekl…'}</h3>
-    <div class="scene" style="background:${scene.bg}">${scene.items.map(([e, x, y, sz]) =>
-      `<span style="left:${x}%;top:${y}%;font-size:${sz}cqw">${e}</span>`).join('')}
-    <div class="tiles" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">${covers}</div></div>`;
+  let html = `<h3>${got ? `${got} ${plural(got, ['nový dílek', 'nové dílky', 'nových dílků'])} auta!` : 'Dílek tentokrát utekl…'}</h3>` +
+    carCard(car, { tiles: `<div class="tiles" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">${covers}</div>` });
   const have = S.puzzle.have.length;
   if (have >= 9) {
-    S.scenes[scene.id] = true;
-    html += `<p><b>Skládačka „${esc(scene.title)}“ je hotová!</b> Obrázek je teď v albu. 🎉</p>`;
+    S.cars[car.id] = (S.cars[car.id] || 0) + 1;
+    html += `<p><b>Hotovo! ${esc(car.name)} je teď v tvé garáži.</b> 🏁🎉</p>`;
     S.puzzle = null;
   } else html += `<p>Máš ${have} z 9 dílků. Chybí ještě ${9 - have}.</p>`;
   return { html, got };
@@ -1488,6 +1517,7 @@ function syncSummary() {
     ['Kol / příkladů celkem', `${S.stats.rounds} / ${S.stats.tasks}`],
     ['Napoprvé', `${S.stats.tasks ? Math.round(100 * S.stats.first / S.stats.tasks) : 0} %`],
     ['Nálepek', `${Object.keys(S.stickers).length} z ${ALL_STICKERS.length}`],
+    ['Aut v garáži', `${CARS.filter(c => S.cars[c.id]).length} z ${CARS.length}`],
   ];
 }
 function syncSkills() {
@@ -1557,11 +1587,17 @@ function renderAlbum() {
         return c ? `<div class="sticker ${tier}"><span>${s.emoji}</span><small>${s.name}${c > 1 ? ` ×${c}` : ''}</small></div>`
           : `<div class="sticker missing"><span>?</span><small>&nbsp;</small></div>`;
       }).join('')}</div>`).join('');
-  } else if (albumTab === 'scenes') {
-    body.innerHTML = `<p class="album-count">Celé obrázky dostaneš, když spočítáš všechno napoprvé.</p><div class="scene-grid">` +
-      SCENES.map(sc => S.scenes[sc.id]
-        ? `<figure>${sceneHtml(sc, false)}<figcaption>${esc(sc.title)}</figcaption></figure>`
-        : `<figure><div class="scene locked-scene">❓</div><figcaption>???</figcaption></figure>`).join('') + '</div>';
+  } else if (albumTab === 'cars') {
+    const owned = CARS.filter(c => S.cars[c.id]).length;
+    const old = SCENES.filter(sc => S.scenes[sc.id]);
+    body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
+      ['common', 'rare', 'legend'].map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
+        CARS.filter(c => c.tier === t).map(c => S.cars[c.id]
+          ? `<figure>${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
+          : `<figure><div class="car-card locked ${t}"><div class="car-photo">❓</div><div class="car-info"><b>???</b>` +
+            `<span class="tier-badge">${TIER[t].icon} ${TIER[t].label}</span></div></div></figure>`).join('') + '</div>').join('') +
+      (old.length ? `<h3>Starší obrázky</h3><div class="scene-grid">${old.map(sc =>
+        `<figure>${sceneHtml(sc, false)}<figcaption>${esc(sc.title)}</figcaption></figure>`).join('')}</div>` : '');
   } else {
     const list = S.vouchers.slice().reverse();
     body.innerHTML = list.length ? list.map((v, i) => {

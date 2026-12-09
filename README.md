@@ -13,10 +13,10 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Na konci se zadá heslo (chybějící písmenka se dají uhodnout) a otevře se dárek. Druh odměny je náhodný:
   - **peníze** do pokladničky (poměrně k hvězdičkám, max. nastavitelné),
   - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 1 minuta za kolo, počítá se po 5 vteřinách; rodič čas v nastavení odečte, když ho Hugo vybere),
-  - **skládačka**: dílky obrázku (0–3 za kolo podle výsledku), po 9 dílcích je obrázek v albu,
+  - **skládačka**: dílky supersportu (0–3 za kolo podle výsledku), po 9 dílcích je auto v garáži,
   - **hádanka** (za ≥ 40 %, za bezchybné kolo dvě),
   - **nálepka** do alba (obyčejná / vzácná / zlatá podle výsledku),
-  - **tajný obrázek** (políčka za nevyřešené příklady zůstanou zakrytá, celý obrázek jde do alba),
+  - **tajné auto** (políčka za nevyřešené příklady zůstanou zakrytá, za bezchybné kolo jde auto do garáže),
   - **poukázka** (jen za ≥ 80 % hvězdiček).
 - Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé (u peněz a minut srovnání „Máš / Mohl jsi mít“).
 - Všechno (konto, sbírka, statistika) je v `localStorage` prohlížeče na tom zařízení. Bez zálohy
@@ -78,6 +78,43 @@ Zálohu jde na jiném zařízení (nebo po smazání dat prohlížeče) načíst
 
 Adresa i klíč se ukládají jen v prohlížeči na zařízení, ne do repozitáře. Bez klíče skript nic nezapíše ani nevrátí.
 Když je tablet offline, kola se zapíšou při dalším připojení.
+
+## Fotky supersportů
+
+Sbírka v garáži má 30 aut ve třech vzácnostech (běžné, vzácné, legendární). Auto se získá ze skládačky
+(9 dílků přes víc kol) nebo z tajného auta za bezchybné kolo. Fotky jsou z Wikimedia Commons, zmenšené kopie
+leží ve složce `cars/`, autoři a licence jsou u každého auta v garáži a tady:
+
+- Porsche 911 GT3 RS (běžné): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_RS_(2022)_1X7A7164.jpg), CC BY-SA 4.0
+- Audi R8 V10 plus (běžné): foto [Vauxford](https://commons.wikimedia.org/wiki/File:2018_Audi_R8_Coupe_V10_plus_Front.jpg), CC BY-SA 4.0
+- Mercedes-AMG GT Black Series (běžné): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Mercedes-AMG_GT_Black_Series_IMG_0324.jpg), CC BY-SA 4.0
+- Nissan GT-R (běžné): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:Nissan_GT-R_7.jpg), CC BY-SA 4.0
+- Chevrolet Corvette C8 (běžné): foto [Alexander Migl](https://commons.wikimedia.org/wiki/File:Chevrolet_Corvette_C8_IAA_2021_1X7A0156.jpg), CC BY-SA 4.0
+- Honda NSX (běžné): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:2017_Honda_NSX_Auto_5.jpg), CC BY-SA 4.0
+- Lamborghini Huracán (běžné): foto [Nikolai Bulykin](https://commons.wikimedia.org/wiki/File:%D0%A1%D0%B0%D0%BB%D0%BE%D0%BD%D0%B8%D0%BA%D0%B8%2C_Lamborghini_Huracan_2015_%D0%B2%D0%BE%D0%B7%D0%BB%D0%B5_Grand_Hotel_Palace_(2).jpg), CC BY-SA 4.0
+- Ferrari 488 GTB (běžné): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Ferrari_488_GTB_1X7A7211.jpg), CC BY-SA 4.0
+- McLaren 720S (běžné): foto [Ermell](https://commons.wikimedia.org/wiki/File:Mclaren_720S_PA280973-PSD.jpg), CC BY-SA 4.0
+- Aston Martin Vantage (běžné): foto [Vauxford](https://commons.wikimedia.org/wiki/File:2019_Aston_Martin_Vantage_V8_Automatic_4.0_(1).jpg), CC BY-SA 4.0
+- Maserati MC20 (běžné): foto [Alexander Migl](https://commons.wikimedia.org/wiki/File:Maserati_MC20_IAA_2021_1X7A0087.jpg), CC BY-SA 4.0
+- Lotus Emira (běžné): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Lotus_Emira_IMG_8023.jpg), CC BY-SA 4.0
+- Ferrari SF90 XX Spider (vzácné): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:2024_Ferrari_SF90_XX_Spider_2.jpg), CC BY-SA 4.0
+- Lamborghini Aventador (vzácné): foto [Alexander Migl](https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_LP700-4_IMG_0004.jpg), CC BY-SA 4.0
+- McLaren Senna (vzácné): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:McLaren_Senna_16.jpg), CC BY-SA 4.0
+- Ford GT (vzácné): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:2017_Ford_GT_(94302).jpg), CC BY-SA 4.0
+- Porsche 918 Spyder (vzácné): foto [Chelsea Jay](https://commons.wikimedia.org/wiki/File:2015_Porsche_918_Spyder_4.6.jpg), CC BY-SA 4.0
+- Lexus LFA (vzácné): foto [MrWalkr](https://commons.wikimedia.org/wiki/File:2011_Lexus_LFA_White.jpg), CC BY-SA 4.0
+- Ferrari LaFerrari (vzácné): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Ferrari_LaFerrari_GIMS_2024_1X7A2272.jpg), CC BY-SA 4.0
+- McLaren P1 (vzácné): foto [MrWalkr](https://commons.wikimedia.org/wiki/File:2013_McLaren_P1.jpg), CC BY-SA 4.0
+- Mercedes-AMG One (vzácné): foto [Matti Blume](https://commons.wikimedia.org/wiki/File:Mercedes-AMG_Project_One%2C_Frankfurt_(1Y7A3473).jpg), CC BY-SA 4.0
+- Lamborghini Revuelto (vzácné): foto [Alexander Migl](https://commons.wikimedia.org/wiki/File:Lamborghini_Revuelto_DSC_6985.jpg), CC BY-SA 4.0
+- Bugatti Chiron (legendární): foto [MrWalkr](https://commons.wikimedia.org/wiki/File:Bugatti_Chiron_2017.jpg), CC BY-SA 4.0
+- Bugatti Veyron (legendární): foto [M 93](https://commons.wikimedia.org/wiki/File:Bugatti_Veyron_16.4_%E2%80%93_Frontansicht_(3)%2C_5._April_2012%2C_D%C3%BCsseldorf.jpg), CC BY-SA 3.0 DE
+- Koenigsegg Jesko (legendární): foto [Alexander-93](https://commons.wikimedia.org/wiki/File:Koenigsegg_Jesko_Auto_Zuerich_2023_1X7A1382.jpg), CC BY-SA 4.0
+- Koenigsegg Agera RS (legendární): foto [Calreyn88](https://commons.wikimedia.org/wiki/File:Koenigsegg_Agera_RST_2.jpg), CC BY-SA 4.0
+- Pagani Huayra (legendární): foto [MB-one (upraveno)](https://commons.wikimedia.org/wiki/File:Pagani_Huayra_GIMS_2024_noBG.jpg), CC BY-SA 4.0
+- Pagani Zonda F (legendární): foto [MrWalkr](https://commons.wikimedia.org/wiki/File:Pagani_Zonda_F_Clubsport.jpg), CC BY-SA 4.0
+- Rimac Nevera (legendární): foto [Miroslav.vajdic](https://commons.wikimedia.org/wiki/File:Rimac_-_Nevera_01.jpg), CC BY-SA 4.0
+- Hennessey Venom F5 (legendární): foto [Matti Blume](https://commons.wikimedia.org/wiki/File:Hennessey_Venom_F5%2C_GIMS_2018%2C_Le_Grand-Saconnex_(1X7A1390).jpg), CC BY-SA 4.0
 
 ## Pro rodiče
 
