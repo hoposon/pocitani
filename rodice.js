@@ -85,8 +85,9 @@ async function load() {
 }
 
 function balance(c, k) {
-  const pend = (c.payouts || []).filter(p => p.kind === k).reduce((a, p) => a + p.amount, 0);
-  return { now: Math.max(0, ((c.state || {})[k] || 0) - pend), total: (c.state || {})[`${k}Total`] || 0, pend };
+  const pend = (c.payouts || []).filter(p => p.kind === k).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  const num = v => Number(v) || 0; // stav posílá tablet: vždy jen číslo, nikdy HTML
+  return { now: Math.max(0, num((c.state || {})[k]) - pend), total: num((c.state || {})[`${k}Total`]), pend };
 }
 
 function render() {
