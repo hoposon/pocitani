@@ -57,8 +57,13 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   mají vlastní dlaždici (normální kolo s heslem a odměnou) a po kole se občas (výchozí 40 %) nabídne
   jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 2 minuty). Nastavuje se v nastavení pro rodiče.
 - **Hry s čísly** ([games.js](games.js)), bez odměn, jen rekordy a srovnání s minulou hrou:
-  - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100),
-  - **Obchod / Velký obchod**: spočítat, kolik nákup stojí a kolik zákazníkovi vrátit (do 20 a do 100 Kč).
+  - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
+    desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
+  - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
+    V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
+    - **vracení mincemi** (1–50 Kč) místo psaní čísla, hvězdička navíc za nejmenší počet mincí,
+    - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje nové zboží a vybavení (zvonek, kočka, cedule…),
+    - **trpělivost zákazníků**: ubývá jim čas, kdo se nedočká, odejde bez nákupu (výchozí vypnuto).
 
 ## Slovní úlohy
 

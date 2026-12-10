@@ -147,7 +147,7 @@
     </button>
     <button class="mode" data-play="tiles100">
       <span class="mode-emoji">💯</span><span class="mode-title">Stovky</span>
-      <span class="mode-sub">Dvojice, které dají 100 (35 + 65). Máš minutu!</span><span class="best" data-best="tiles100"></span>
+      <span class="mode-sub">Dvojice, které dají 100 (35 + 65, později 37 + 63). Máš minutu!</span><span class="best" data-best="tiles100"></span>
     </button>
     <button class="mode" data-play="shop20">
       <span class="mode-emoji">🛒</span><span class="mode-title">Obchod</span>
@@ -156,6 +156,10 @@
     <button class="mode" data-play="shop100">
       <span class="mode-emoji">🏪</span><span class="mode-title">Velký obchod</span>
       <span class="mode-sub">Nákupy do 100 Kč, vracíš z padesátky a stovky</span><span class="best" data-best="shop100"></span>
+    </button>
+    <button class="mode" data-go="store" id="storeTile">
+      <span class="mode-emoji">🏬</span><span class="mode-title">Můj obchod</span>
+      <span class="mode-sub">Za tržbu kup nové zboží a vybavení</span><span class="best" id="storeCash"></span>
     </button>
   </div>
 </section>
@@ -179,12 +183,14 @@
     <div class="score" id="shopScore">⭐ 0</div>
   </header>
   <main class="task-area">
+    <div class="patience" id="shopPatience" hidden><div></div></div>
     <div class="shop-customer" id="shopCustomer"></div>
     <div class="shop-items" id="shopItems"></div>
     <div class="task shop-q" id="shopQ"></div>
     <div class="msg" id="shopMsg"></div>
     <div class="game-end" id="shopEnd" hidden></div>
   </main>
+  <div class="coins" id="shopCoins" hidden></div>
   <div class="keypad" id="shopKeypad">
     <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
     <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
@@ -210,6 +216,17 @@
     <button class="tab" data-tab="vouchers">Poukázky</button>
   </div>
   <div id="albumBody" class="album-body"></div>
+</section>
+
+<!-- ============ MŮJ OBCHOD (vybavení) ============ -->
+<section id="store" class="screen" hidden>
+  <header class="sub-head">
+    <button class="icon-btn" data-go="games" aria-label="Zpět">←</button>
+    <h2>Můj obchod</h2>
+  </header>
+  <p class="lead">V pokladně obchodu je <b id="storeCashBig">0 Kč</b>. Vydělej víc prodáváním v Obchodě.</p>
+  <p class="msg good" id="storeMsg"></p>
+  <div class="store-list" id="storeList"></div>
 </section>
 
 <!-- ============ BRÁNA PRO RODIČE ============ -->

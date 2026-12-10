@@ -189,6 +189,7 @@ function loadState() {
     scenes: s.scenes || {},
     cars: s.cars || {},
     games: { best: {}, last: {}, ...(s.games || {}) },
+    shop: { cash: 0, owned: [], ...(s.shop || {}) },   // pokladna a vybavení hry Obchod
     vouchers: s.vouchers || [],
     missed: s.missed || [],
     recent: s.recent || [],

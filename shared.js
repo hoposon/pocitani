@@ -46,6 +46,9 @@ const DEFAULT_SETTINGS = {
   mulDivision: false,
   wordMax: 100,
   wordInMix: true,
+  shopCoins: true,     // Obchod: vracet mincemi
+  shopUpgrades: true,  // Obchod: tržba → pokladna → vybavení
+  shopQueue: false,    // Obchod: trpělivost zákazníků (časový tlak)
   moneyMax: 2,
   videoSec: 60,
   gameSec: 60,
@@ -117,6 +120,13 @@ const SETTINGS_FORM_HTML = `
     </fieldset>
 
     <fieldset>
+      <legend>Hry s čísly: Obchod</legend>
+      <label class="check"><input name="shopCoins" type="checkbox"> Vracet mincemi a bankovkami (jinak napsat číslo)</label>
+      <label class="check"><input name="shopUpgrades" type="checkbox"> Za tržbu si kupovat zboží a vybavení obchodu</label>
+      <label class="check"><input name="shopQueue" type="checkbox"> Zákazníci mají trpělivost a můžou odejít (časový tlak)</label>
+    </fieldset>
+
+    <fieldset>
       <legend>Odměny</legend>
       <label class="check"><input name="rw_money" type="checkbox"> Peníze do pokladničky</label>
       <label>Maximum za kolo (Kč) <input name="moneyMax" type="number" min="0" max="100"></label>
@@ -156,6 +166,9 @@ function fillSettingsForm(f, s) {
   f.mulDivision.checked = s.mulDivision;
   f.wordMax.value = s.wordMax;
   f.wordInMix.checked = s.wordInMix;
+  f.shopCoins.checked = s.shopCoins;
+  f.shopUpgrades.checked = s.shopUpgrades;
+  f.shopQueue.checked = s.shopQueue;
   f.moneyMax.value = s.moneyMax;
   f.videoMax.value = s.videoSec / 60;
   f.bonus.checked = s.bonus;
@@ -199,6 +212,9 @@ function readSettingsForm(f, prev) {
     mulDivision: f.mulDivision.checked,
     wordMax: clamp(f.wordMax.value, 20, 500, 100),
     wordInMix: f.wordInMix.checked,
+    shopCoins: f.shopCoins.checked,
+    shopUpgrades: f.shopUpgrades.checked,
+    shopQueue: f.shopQueue.checked,
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
     videoSec: minToSec(f.videoMax.value, 60),
     gameSec: minToSec(f.gameMax.value, 60),
