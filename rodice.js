@@ -124,7 +124,7 @@ function childHtml() {
   const pend = (c.payouts || []).map(p => `<li>${BANK[p.kind].icon} −${BANK[p.kind].fmt(p.amount)} (${fmtDate(p.at)})
       <button class="btn small" type="button" data-unpay="${p.id}">Zrušit</button></li>`).join('');
   const rounds = c.rounds || [];
-  return `<h2>${esc(c.name)}</h2>
+  return `<h2>${esc(c.name)} <a class="btn small btn-primary" href="./#pair=${c.id}" target="_blank">▶ Počítat jako ${esc(c.name)} na tomhle zařízení</a></h2>
     <div class="settings">
       <fieldset><legend>Konto odměn</legend>${banks}
         ${pend ? `<p class="note">Výběry se odečtou, až se tablet připojí:</p><ul>${pend}</ul>` : ''}

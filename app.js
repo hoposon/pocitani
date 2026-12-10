@@ -666,6 +666,7 @@ function renderHome() {
   $('#homeStickers').textContent = Object.keys(S.stickers).length;
   $('#homeVouchers').textContent = S.vouchers.filter(v => !v.used).length;
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
+  renderPairBanner();
 }
 
 /* =========================================================
@@ -1561,6 +1562,9 @@ const ACC_KEY = 'pocitani-account';
 let ACC = (() => { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } })();
 const saveAcc = () => localStorage.setItem(ACC_KEY, JSON.stringify(ACC));
 let parentToken = '';   // jen v paměti, po odemčení nastavení heslem
+// Přihlášení ze stránky pro rodiče (rodice.html) na stejném zařízení: aplikace podle něj nabídne výběr dítěte.
+const PARENT_TOKEN_KEY = 'pocitani-parent-token';
+const storedParentToken = () => localStorage.getItem(PARENT_TOKEN_KEY) || '';
 
 function syncState() {
   const st = JSON.parse(JSON.stringify(S));
@@ -1622,6 +1626,28 @@ async function pairChild(childId) {
   saveAcc(); save();
   await syncSend(null);
 }
+let pairFam = null;
+async function renderPairBanner() {
+  const el = $('#pairBanner');
+  if (ACC.token || !storedParentToken()) { el.hidden = true; return; }
+  try { if (!pairFam) pairFam = await api('/api/family', { token: storedParentToken() }); }
+  catch (e) { if (e.status === 401) localStorage.removeItem(PARENT_TOKEN_KEY); el.hidden = true; return; }
+  if (ACC.token) { el.hidden = true; return; }
+  el.innerHTML = `<b>Kdo bude na tomhle zařízení počítat?</b> <small>(${esc(pairFam.family.name)})</small>
+    <div class="row-btns">${pairFam.children.map(c => `<button class="btn" type="button" data-pair="${c.id}">${esc(c.name)}</button>`).join('')
+      || 'Nejdřív přidej dítě na stránce pro rodiče.'}</div>`;
+  el.hidden = false;
+  $$('[data-pair]', el).forEach(b => b.onclick = () => pairWithStored(+b.dataset.pair));
+}
+async function pairWithStored(id) {
+  const keep = parentToken;
+  parentToken = storedParentToken();
+  try { await pairChild(id); } catch (e) { alert(e.message); }
+  parentToken = keep;
+  pairFam = null;
+  show('home');
+}
+
 async function unpair() {
   if (!await syncSend(null) && !confirm('Nepodařilo se uložit poslední data na server. Odhlásit i tak?')) return;
   ACC = {}; saveAcc(); parentToken = '';
@@ -1659,6 +1685,7 @@ function renderAccount() {
 
 async function renderPicker() {
   const box = $('#accPick');
+  if (!parentToken) parentToken = storedParentToken();
   if (!parentToken) {
     box.innerHTML = `<form class="acc-login" id="accLogin">
         <label>E-mail rodiče <input name="email" type="email" autocomplete="username" required></label>
@@ -1693,7 +1720,10 @@ async function renderPicker() {
       catch (err) { $('#accErr').textContent = err.message; }
     };
   } catch (err) {
-    if (err.status === 401) { parentToken = ''; return renderPicker(); }
+    if (err.status === 401) {
+      if (parentToken === storedParentToken()) localStorage.removeItem(PARENT_TOKEN_KEY);
+      parentToken = ''; return renderPicker();
+    }
     box.innerHTML = `<p class="gate-err">${esc(err.message)}</p>`;
   }
 }
@@ -1875,6 +1905,14 @@ $('#btnReset').onclick = () => {
 
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 show('home');
+// Odkaz „Počítat jako …“ ze stránky pro rodiče: rodice.html → ./#pair=ID
+{
+  const m = /^#pair=(\d+)$/.exec(location.hash);
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    if (storedParentToken() && ACC.childId !== +m[1]) pairWithStored(+m[1]);
+  }
+}
 // Uložit kola odehraná bez připojení a stáhnout změny od rodičů (nastavení, výběry z konta).
 syncSend(null);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#game').hidden) syncSend(null); });
