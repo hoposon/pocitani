@@ -1910,7 +1910,9 @@ show('home');
   const m = /^#pair=(\d+)$/.exec(location.hash);
   if (m) {
     history.replaceState(null, '', location.pathname);
-    if (storedParentToken() && ACC.childId !== +m[1]) pairWithStored(+m[1]);
+    // přepnutí už spárovaného zařízení jen po potvrzení (odkaz může přijít odkudkoli)
+    if (storedParentToken() && ACC.childId !== +m[1]
+      && (!ACC.token || confirm(`Na tomhle zařízení teď počítá ${ACC.childName}. Přepnout na jiné dítě?`))) pairWithStored(+m[1]);
   }
 }
 // Uložit kola odehraná bez připojení a stáhnout změny od rodičů (nastavení, výběry z konta).
