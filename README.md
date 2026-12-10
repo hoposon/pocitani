@@ -19,8 +19,8 @@ Všechno se ukládá do `localStorage` v zařízení.
   - **tajné auto** (políčka za nevyřešené příklady zůstanou zakrytá, za bezchybné kolo jde auto do garáže),
   - **poukázka** (jen za ≥ 80 % hvězdiček).
 - Pokaždé se ukáže, co by dostal, kdyby všechno spočítal napoprvé (u peněz a minut srovnání „Máš / Mohl jsi mít“).
-- Všechno (konto, sbírka, statistika) je v `localStorage` prohlížeče na tom zařízení. Bez zálohy
-  do Google Tabulky (níže) jiné zařízení nebo smazání dat prohlížeče = začíná se od nuly.
+- Všechno (konto, sbírka, statistika) je v `localStorage` prohlížeče na tom zařízení. Když je tablet
+  přihlášený k rodinnému účtu (níže), ukládá se to i na server a jde to obnovit na jiném zařízení.
 - **Co mu nejde, se vrací.** Každý příklad patří k dovednosti (7 × 8, 13 − 8 přes desítku, přechod přes stovku).
   Po chybě se dovednost vrací v dalších kolech v obměnách (8 × 7, 56 : 7, 53 − 8). Naučeno je po 3 správných
   odpovědích napoprvé za sebou, rozložených v čase (hned, další den, za 3 dny); po týdnu přijde ještě kontrola.
@@ -72,21 +72,34 @@ node tools/check-word-problems.js
 
 Žádné AI API za běhu, takže na veřejné stránce není žádný klíč.
 
-## Záloha a přehled v Google Tabulce
+## Rodinné účty
 
-Volitelné. Po každém kole se do tvé Google Tabulky zapíše řádek s výsledkem, průměrným časem, odměnou
-a chybami, přepíše se list s přehledem konta a seznam toho, co mu nejde, a uloží se záloha všech dat.
-Zálohu jde na jiném zařízení (nebo po smazání dat prohlížeče) načíst zpátky.
+Volitelné. Bez přihlášení aplikace funguje jako dřív, jen v tom jednom prohlížeči.
 
-1. Založ novou Google Tabulku.
-2. **Rozšíření → Apps Script**, smaž ukázkový kód a vlož obsah [tools/google-apps-script.gs](tools/google-apps-script.gs).
-3. V kódu změň `TOKEN` na vlastní tajné slovo.
-4. **Nasadit → Nové nasazení → Webová aplikace**, spustit jako *Já*, přístup *Kdokoli*. Povol přístup.
-5. Adresu (končí `/exec`) a tajné slovo vlož v aplikaci do **Nastavení → Záloha a přehled v Google Tabulce**,
-   ulož a klepni na **Odeslat teď**.
+- **Rodina** = rodiče (e-mail + heslo) a děti (jen jméno, nepřihlašují se). Registrace je jen na pozvánku
+  od správce, na [stránce pro rodiče](rodice.html). Tam se přidávají další rodiče a děti.
+- **Tablet** přihlásí rodič jednou: v aplikaci *Pro rodiče → Rodinný účet*, přihlásit se a vybrat dítě.
+  Tablet pak zůstane přihlášený jako to dítě. Do nastavení se pak vstupuje heslem rodiče
+  (bez internetu příkladem typu 17 × 13). Heslo se v tabletu neukládá.
+- **Stránka pro rodiče** (`rodice.html`): konto odměn s vyplácením, přehled, co mu nejde, poslední kola
+  a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplata z konta se na tabletu odečte při příštím připojení.
+- **Bez internetu** se kola ukládají v tabletu a odešlou se, až bude připojení.
+- **Zapomenuté heslo** zatím nastaví správce v sekci *Správa* na stránce pro rodiče (první registrovaný rodič je správce).
 
-Adresa i klíč se ukládají jen v prohlížeči na zařízení, ne do repozitáře. Bez klíče skript nic nezapíše ani nevrátí.
-Když je tablet offline, kola se zapíšou při dalším připojení.
+### Backend
+
+Složka [api/](api/): Cloudflare Worker + databáze D1 (obojí zdarma), adresa je v `API_BASE` v [shared.js](shared.js).
+Hesla jsou uložená jen jako PBKDF2 hash, tokeny přihlášení jen jako SHA-256.
+
+```bash
+cd api
+npm install
+npx wrangler login
+npm run schema   # jen poprvé: vytvoří tabulky
+npm run deploy
+```
+
+Povolené adresy aplikace (CORS) jsou v `ALLOWED_ORIGINS` ve [wrangler.jsonc](api/wrangler.jsonc).
 
 ## Fotky supersportů
 
@@ -127,8 +140,9 @@ leží ve složce `cars/`, autoři a licence jsou u každého auta v garáži a 
 
 ## Pro rodiče
 
-Ozubené kolečko vpravo nahoře, odemyká se příkladem typu 17 × 13. Najdeš tam:
-nastavení obtížnosti, času, odměn, vlastní poukázky a hesla, vyplacení pokladničky a statistiku chyb.
+Ozubené kolečko vpravo nahoře, odemyká se heslem rodiče (nepřihlášený tablet příkladem typu 17 × 13). Najdeš tam:
+nastavení obtížnosti, času, odměn, vlastní poukázky a hesla, vyplacení pokladničky, statistiku chyb a rodinný účet.
+Totéž a víc je na [stránce pro rodiče](rodice.html).
 
 ## Lokální spuštění
 

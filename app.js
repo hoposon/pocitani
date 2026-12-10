@@ -98,14 +98,6 @@ const SCENES = [
       ['🚩', 6, 84, 8], ['🎉', 90, 86, 10]] },
 ];
 
-const DEFAULT_VOUCHERS = [
-  '15 minut hraní s tátou',
-  'Vybereš si pohádku na večer',
-  'Vybereš, co bude k večeři',
-  'Malá dobrota',
-  'O 15 minut později spát',
-  'Výlet na hřiště podle tvého výběru',
-];
 
 /* ---------- slovní úlohy (šablony) ----------
    Tvary předmětů jsou ve 4. pádě: [1, 2–4, 5+]; 5+ tvar se hodí i za „kolik“. */
@@ -148,35 +140,6 @@ const WORD_TEMPLATES = {
 
 /* ---------- stav ---------- */
 const STORE_KEY = 'hugo-pocitani-v1';
-const DEFAULT_SETTINGS = {
-  name: 'Hugo',
-  roundLength: 'medium',
-  timeLimit: 30,
-  hints: true,
-  sound: true,
-  desitkaMax: 100,
-  rozklad: true,
-  rozkladAddSub: true,
-  addSubMax: 100,
-  bonus: true,       // po kole občas nabídnout bonusový příklad
-  bonusChance: 40,   // v procentech
-  bonusMoney: 2,     // Kč za bonusový příklad
-  bonusSec: 120,     // vteřiny YouTube / hraní za bonusový příklad
-  mulRows: [2, 3, 4, 5, 6, 7, 8, 9, 10],
-  mulDivision: false,
-  wordMax: 100,
-  wordInMix: true,
-  moneyMax: 2,
-  videoSec: 60,
-  gameSec: 60,
-  rewards: { money: true, video: true, game: true, sticker: true, picture: true, voucher: true, puzzle: true, riddle: true },
-  vouchers: DEFAULT_VOUCHERS,
-  words: [],
-  goalText: '',
-  goalStars: 300,
-  syncUrl: '',
-  syncToken: '',
-};
 
 function loadState() {
   let s = {};
@@ -184,9 +147,10 @@ function loadState() {
   const set = s.settings || {};
   delete set.videoMax; delete set.gameMax; // dřív minuty, teď vteřiny (videoSec, gameSec)
   if (set.addSubMax > 100) set.addSubMax = 100; // nad 100 jsou teď bonusové příklady
+  delete set.syncUrl; delete set.syncToken;     // dřív Google Tabulka
   const k = s.timeInSec ? 1 : 60;           // starší konta byla v minutách
   return {
-    settings: { ...DEFAULT_SETTINGS, ...set, rewards: { ...DEFAULT_SETTINGS.rewards, ...(set.rewards || {}) } },
+    settings: mergeSettings(set),
     timeInSec: true,
     money: s.money || 0,
     moneyTotal: s.moneyTotal || 0,
@@ -201,8 +165,9 @@ function loadState() {
     goal: { stars: 0, reached: 0, ...(s.goal || {}) },
     puzzle: s.puzzle || null,
     riddles: s.riddles || [],
-    syncQueue: s.syncQueue || [],
+    syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
+    syncError: s.syncError || '',
     stickers: s.stickers || {},
     scenes: s.scenes || {},
     cars: s.cars || {},
@@ -1553,7 +1518,7 @@ function roundCompare() {
   return goalMsg + L.map(l => `<div>${l}</div>`).join('');
 }
 
-/* ---------- záloha a přehled v Google Tabulce (Apps Script, viz README) ---------- */
+/* ---------- řádek kola a přehled pro stránku rodičů ---------- */
 const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', mix: 'Míchanice', bonus: 'Bonusové' };
 function roundRow(got, max) {
   const d = new Date();
@@ -1589,48 +1554,148 @@ function syncSkills() {
   return Object.values(S.skills).filter(s => s.wrong).sort((a, b) => a.box - b.box || b.wrong - a.wrong)
     .map(s => [s.label, s.wrong, s.right, `${Math.min(s.box, LEARNED)} / ${LEARNED}`, s.box >= LEARNED ? 'ano' : 'ne']);
 }
+/* ---------- rodinný účet a ukládání na server ----------
+   ACC = { token, childId, childName, settingsAt, settingsDirty, settingsEditedAt }
+   token je token zařízení: tablet jím ukládá kola a stav dítěte. Heslo rodiče se v tabletu neukládá. */
+const ACC_KEY = 'pocitani-account';
+let ACC = (() => { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } })();
+const saveAcc = () => localStorage.setItem(ACC_KEY, JSON.stringify(ACC));
+let parentToken = '';   // jen v paměti, po odemčení nastavení heslem
+
 function syncState() {
   const st = JSON.parse(JSON.stringify(S));
-  delete st.syncQueue; delete st.settings.syncUrl; delete st.settings.syncToken;
+  delete st.syncQueue; delete st.settings; delete st.syncError; delete st.lastSync;
   return st;
 }
-async function syncPost(body) {
-  const r = await fetch(S.settings.syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: S.settings.syncToken, ...body }) });
-  let d;
-  try { d = await r.json(); } catch (e) { throw new Error('na té adrese neodpovídá skript (zkontroluj adresu …/exec)'); }
-  if (!d.ok) throw new Error(d.error || 'chyba');
-  return d;
-}
-async function syncSend(row) {
-  if (row) { S.syncQueue.push(row); if (S.syncQueue.length > 200) S.syncQueue.shift(); }
+let syncing = null;
+function syncSend(row) {
+  if (row) {
+    S.syncQueue.push({ uid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), data: row });
+    if (S.syncQueue.length > 300) S.syncQueue.shift();
+  }
   save();
-  if (!S.settings.syncUrl) return false;
+  if (!ACC.token) return Promise.resolve(false);
+  if (syncing) return syncing.then(() => syncSend(null));
+  syncing = syncNow().finally(() => { syncing = null; });
+  return syncing;
+}
+async function syncNow() {
+  const sent = S.syncQueue.slice();
+  const body = {
+    rounds: sent.filter(r => r.uid),
+    state: syncState(),
+    summary: { summary: syncSummary(), skills: syncSkills() },
+    knownSettingsAt: ACC.settingsAt || 0,
+  };
+  if (ACC.settingsDirty) { body.settings = S.settings; body.settingsAt = ACC.settingsEditedAt || Date.now(); }
   try {
-    await syncPost({ action: 'save', rounds: S.syncQueue, state: syncState(), summary: syncSummary(), skills: syncSkills() });
-    S.syncQueue = []; S.lastSync = Date.now(); S.syncError = '';
-    save();
+    const d = await api('/api/device/sync', { method: 'POST', body, token: ACC.token });
+    S.syncQueue = S.syncQueue.filter(r => !sent.includes(r));
+    if (ACC.settingsDirty && d.settingsAt === body.settingsAt) ACC.settingsDirty = false;
+    if (d.settings) { S.settings = mergeSettings(d.settings); ACC.settingsDirty = false; }
+    ACC.settingsAt = d.settingsAt;
+    for (const p of d.payouts || []) if (p.kind in BANKS) S[p.kind] = Math.max(0, S[p.kind] - p.amount);
+    S.lastSync = Date.now(); S.syncError = '';
+    saveAcc(); save();
+    if (d.settings && !$('#home').hidden) renderHome();
+    if ((d.payouts || []).length) await syncNow(); // poslat stav už po odečtení
     return true;
   } catch (e) {
     S.syncError = String(e.message || e); save();
+    if (e.status === 401) { ACC = {}; saveAcc(); }   // tablet byl odhlášen (dítě smazané)
     return false;
   }
 }
-async function syncRestore() {
-  const d = await syncPost({ action: 'load' });
-  if (!d.state) throw new Error('v tabulce zatím není žádná záloha');
-  const keep = { syncUrl: S.settings.syncUrl, syncToken: S.settings.syncToken };
-  const st = d.state;
-  st.settings = { ...(st.settings || {}), ...keep };
-  localStorage.setItem(STORE_KEY, JSON.stringify(st));
+
+// Rodič na tabletu: přihlášení a výběr dítěte.
+async function pairChild(childId) {
+  if (ACC.token && S.syncQueue.length && !await syncSend(null)
+    && !confirm('Na tabletu jsou neodeslaná kola (není připojení). Přepnutím se ztratí. Pokračovat?')) return;
+  const d = await api(`/api/children/${childId}/device`, { method: 'POST', token: parentToken });
+  const c = d.child;
+  const switching = ACC.childId && ACC.childId !== c.id;
+  if (c.state) localStorage.setItem(STORE_KEY, JSON.stringify(c.state));
+  else if (switching || ACC.childId === c.id) localStorage.removeItem(STORE_KEY);
   S = loadState();
-  save();
+  ACC = { token: d.token, childId: c.id, childName: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now() };
+  S.settings = mergeSettings(c.settings || { ...DEFAULT_SETTINGS, name: c.name });
+  saveAcc(); save();
+  await syncSend(null);
 }
-function renderSyncStatus() {
-  const el = $('#syncStatus');
+async function unpair() {
+  if (!await syncSend(null) && !confirm('Nepodařilo se uložit poslední data na server. Odhlásit i tak?')) return;
+  ACC = {}; saveAcc(); parentToken = '';
+  localStorage.removeItem(STORE_KEY);
+  S = loadState(); save();
+}
+
+function renderAccount() {
+  const el = $('#account');
   if (!el) return;
-  el.textContent = !S.settings.syncUrl ? 'Záloha není nastavená.'
-    : S.syncError ? `Poslední odeslání selhalo: ${S.syncError}. Čeká ${S.syncQueue.length} kol.`
-      : S.lastSync ? `Naposledy odesláno ${new Date(S.lastSync).toLocaleString('cs-CZ')}.` : 'Zatím nic neodesláno.';
+  const st = S.syncError ? `⚠️ Poslední uložení selhalo: ${esc(S.syncError)}${S.syncQueue.length ? ` Čeká ${S.syncQueue.length} kol.` : ''}`
+    : S.lastSync ? `Uloženo na server ${new Date(S.lastSync).toLocaleString('cs-CZ')}.` : '';
+  if (ACC.token) {
+    el.innerHTML = `<p>Tablet je přihlášený jako <b>${esc(ACC.childName || S.settings.name)}</b>. Kola, odměny i nastavení se ukládají do rodinného účtu.</p>
+      <p class="note">${st}</p>
+      <div class="row-btns">
+        <button class="btn small" type="button" id="accSync">Uložit teď</button>
+        <button class="btn small" type="button" id="accSwitch">Přepnout dítě</button>
+        <button class="btn small" type="button" id="accLogout">Odhlásit tablet</button>
+      </div>
+      <div id="accPick"></div>`;
+    $('#accSync').onclick = async () => { $('#accSync').disabled = true; await syncSend(null); renderAccount(); };
+    $('#accSwitch').onclick = () => renderPicker();
+    $('#accLogout').onclick = async () => {
+      if (!confirm('Odhlásit tablet? Data zůstanou v účtu, z tabletu se smažou.')) return;
+      await unpair(); renderAccount(); openSettings();
+    };
+  } else {
+    el.innerHTML = `<p>Tablet není přihlášený, všechno je uložené jen v něm. Po přihlášení k rodinnému účtu se kola a odměny ukládají na server
+      a uvidíš je na <a href="rodice.html" target="_blank">stránce pro rodiče</a>. Účet založíš tamtéž.</p>
+      <div id="accPick"></div>`;
+    renderPicker();
+  }
+}
+
+async function renderPicker() {
+  const box = $('#accPick');
+  if (!parentToken) {
+    box.innerHTML = `<form class="acc-login" id="accLogin">
+        <label>E-mail rodiče <input name="email" type="email" autocomplete="username" required></label>
+        <label>Heslo <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn small" type="submit">Přihlásit</button> <span class="gate-err" id="accErr"></span>
+      </form>`;
+    $('#accLogin').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        parentToken = (await api('/api/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } })).token;
+        renderPicker();
+      } catch (err) { $('#accErr').textContent = err.message; }
+    };
+    return;
+  }
+  box.innerHTML = '<p class="note">Načítám…</p>';
+  try {
+    const fam = await api('/api/family', { token: parentToken });
+    box.innerHTML = `<p>Kdo bude na tomhle tabletu počítat? (${esc(fam.family.name)})</p>
+      <div class="row-btns">${fam.children.map(c => `<button class="btn" type="button" data-child="${c.id}">${c.id === ACC.childId ? '✓ ' : ''}${esc(c.name)}</button>`).join('')}</div>
+      <form class="acc-login" id="accNew"><label>Nové dítě <input name="name" type="text" placeholder="jméno" required></label>
+        <button class="btn small" type="submit">Přidat</button></form>
+      <span class="gate-err" id="accErr"></span>`;
+    $$('[data-child]', box).forEach(b => b.onclick = async () => {
+      try { await pairChild(+b.dataset.child); renderAccount(); openSettings(); }
+      catch (err) { $('#accErr').textContent = err.message; }
+    });
+    $('#accNew').onsubmit = async e => {
+      e.preventDefault();
+      try { await api('/api/children', { method: 'POST', body: { name: e.target.name.value }, token: parentToken }); renderPicker(); }
+      catch (err) { $('#accErr').textContent = err.message; }
+    };
+  } catch (err) {
+    if (err.status === 401) { parentToken = ''; return renderPicker(); }
+    box.innerHTML = `<p class="gate-err">${esc(err.message)}</p>`;
+  }
 }
 
 /* =========================================================
@@ -1682,54 +1747,42 @@ function renderAlbum() {
    RODIČE: brána + nastavení
    ========================================================= */
 let gateAnswer = 0;
-function openGate() {
-  const a = rnd(12, 19), b = rnd(12, 19);
-  gateAnswer = a * b;
-  $('#gateQ').textContent = `${a} × ${b}`;
-  $('#gateA').value = '';
-  $('#gateErr').textContent = '';
+function openGate(offline) {
+  const acc = ACC.token && !offline && navigator.onLine !== false;
+  $('#gateAcc').hidden = !acc;
+  $('#gateMath').hidden = acc;
+  $('#gateErr').textContent = offline ? 'Bez internetu. Odpověz na příklad.' : '';
+  if (!acc) {
+    const a = rnd(12, 19), b = rnd(12, 19);
+    gateAnswer = a * b;
+    $('#gateQ').textContent = `${a} × ${b}`;
+    $('#gateA').value = '';
+  } else $('#gatePw').value = '';
   show('gate');
-  setTimeout(() => $('#gateA').focus(), 50);
+  setTimeout(() => $(acc ? ($('#gateEmail').value ? '#gatePw' : '#gateEmail') : '#gateA').focus(), 50);
+}
+async function submitGate(e) {
+  e.preventDefault();
+  if ($('#gateAcc').hidden) {
+    if (parseInt($('#gateA').value, 10) === gateAnswer) openSettings();
+    else $('#gateErr').textContent = 'To nesedí.';
+    return;
+  }
+  $('#gateErr').textContent = 'Ověřuji…';
+  try {
+    const d = await api('/api/device/unlock', { method: 'POST', body: { email: $('#gateEmail').value, password: $('#gatePw').value }, token: ACC.token });
+    parentToken = d.token;
+    localStorage.setItem('pocitani-parent-email', $('#gateEmail').value.trim());
+    openSettings();
+  } catch (err) {
+    if (err.offline) openGate(true);
+    else $('#gateErr').textContent = err.message;
+  }
 }
 
 function openSettings() {
-  const f = $('#settingsForm'), s = S.settings;
-  f.name.value = s.name;
-  f.roundLength.value = s.roundLength;
-  f.timeLimit.value = s.timeLimit;
-  f.hints.checked = s.hints;
-  f.sound.checked = s.sound;
-  f.desitkaMax.value = String(s.desitkaMax);
-  f.rozklad.checked = s.rozklad;
-  f.rozkladAddSub.checked = s.rozkladAddSub;
-  f.addSubMax.value = s.addSubMax;
-  f.mulDivision.checked = s.mulDivision;
-  f.wordMax.value = s.wordMax;
-  f.wordInMix.checked = s.wordInMix;
-  f.moneyMax.value = s.moneyMax;
-  f.videoMax.value = s.videoSec / 60;
-  f.bonus.checked = s.bonus;
-  f.bonusChance.value = s.bonusChance;
-  f.bonusMoney.value = s.bonusMoney;
-  f.bonusMin.value = s.bonusSec / 60;
-  f.gameMax.value = s.gameSec / 60;
-  f.rw_puzzle.checked = s.rewards.puzzle;
-  f.rw_riddle.checked = s.rewards.riddle;
-  f.goalText.value = s.goalText;
-  f.goalStars.value = s.goalStars;
-  f.syncUrl.value = s.syncUrl;
-  f.syncToken.value = s.syncToken;
-  renderSyncStatus();
-  f.rw_money.checked = s.rewards.money;
-  f.rw_video.checked = s.rewards.video;
-  f.rw_game.checked = s.rewards.game;
-  f.rw_sticker.checked = s.rewards.sticker;
-  f.rw_picture.checked = s.rewards.picture;
-  f.rw_voucher.checked = s.rewards.voucher;
-  f.vouchers.value = s.vouchers.join('\n');
-  f.words.value = (s.words || []).join('\n');
-  $('#mulRows').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(r =>
-    `<label class="row-chk"><input type="checkbox" value="${r}" ${s.mulRows.includes(r) ? 'checked' : ''}><span>${r}</span></label>`).join('');
+  fillSettingsForm($('#settingsForm'), S.settings);
+  renderAccount();
   $('#savedMsg').textContent = '';
   renderParentInfo();
   show('settings');
@@ -1754,46 +1807,11 @@ function renderParentInfo() {
 
 function saveSettings(e) {
   e.preventDefault();
-  const f = $('#settingsForm');
-  const clamp = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
-  const lines = v => v.split('\n').map(x => x.trim()).filter(Boolean);
-  const minToSec = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? Math.min(3600, Math.max(0, Math.round(n * 60 / 5) * 5)) : d; };
-  const rows = $$('#mulRows input:checked').map(i => +i.value);
-  S.settings = {
-    ...S.settings,
-    name: f.name.value.trim() || 'Hugo',
-    roundLength: f.roundLength.value,
-    timeLimit: clamp(f.timeLimit.value, 0, 300, 30),
-    hints: f.hints.checked,
-    sound: f.sound.checked,
-    desitkaMax: +f.desitkaMax.value,
-    rozklad: f.rozklad.checked,
-    rozkladAddSub: f.rozkladAddSub.checked,
-    addSubMax: clamp(f.addSubMax.value, 20, 100, 100),
-    mulRows: rows.length ? rows : DEFAULT_SETTINGS.mulRows,
-    mulDivision: f.mulDivision.checked,
-    wordMax: clamp(f.wordMax.value, 20, 500, 100),
-    wordInMix: f.wordInMix.checked,
-    moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
-    videoSec: minToSec(f.videoMax.value, 60),
-    gameSec: minToSec(f.gameMax.value, 60),
-    bonus: f.bonus.checked,
-    bonusChance: clamp(f.bonusChance.value, 0, 100, 40),
-    bonusMoney: clamp(f.bonusMoney.value, 0, 100, 2),
-    bonusSec: minToSec(f.bonusMin.value, 120),
-    rewards: {
-      money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked,
-      picture: f.rw_picture.checked, voucher: f.rw_voucher.checked, puzzle: f.rw_puzzle.checked, riddle: f.rw_riddle.checked,
-    },
-    goalText: f.goalText.value.trim(),
-    goalStars: clamp(f.goalStars.value, 10, 5000, 300),
-    syncUrl: f.syncUrl.value.trim(),
-    syncToken: f.syncToken.value.trim(),
-    vouchers: lines(f.vouchers.value),
-    words: lines(f.words.value),
-  };
+  S.settings = readSettingsForm($('#settingsForm'), S.settings);
+  if (ACC.token) { ACC.settingsDirty = true; ACC.settingsEditedAt = Date.now(); saveAcc(); }
   save();
   $('#savedMsg').textContent = 'Uloženo ✓';
+  if (ACC.token) syncSend(null).then(ok => { if (!ok) $('#savedMsg').textContent = 'Uloženo v tabletu ✓ (na server až bude připojení)'; renderAccount(); });
 }
 
 /* =========================================================
@@ -1832,12 +1850,9 @@ $('#btnQuit').onclick = () => {
 };
 $('#btnAgain').onclick = () => startGame(G ? G.mode : 'desitka');
 $('#btnHome').onclick = () => show('home');
-$('#btnParent').onclick = openGate;
-$('#gateForm').onsubmit = e => {
-  e.preventDefault();
-  if (parseInt($('#gateA').value, 10) === gateAnswer) openSettings();
-  else $('#gateErr').textContent = 'To nesedí.';
-};
+$('#btnParent').onclick = () => openGate();
+$('#gateForm').onsubmit = submitGate;
+$('#gateEmail').value = localStorage.getItem('pocitani-parent-email') || '';
 $('#settingsForm').onsubmit = saveSettings;
 $$('[data-payout]').forEach(btn => {
   btn.onclick = () => {
@@ -1848,28 +1863,19 @@ $$('[data-payout]').forEach(btn => {
     if (v === null) return;
     const x = parseFloat(String(v).replace(',', '.'));
     if (!Number.isFinite(x) || x <= 0) return;
-    S[k] = Math.max(0, S[k] - Math.round(b.time ? x * 60 : x)); save(); renderParentInfo();
+    S[k] = Math.max(0, S[k] - Math.round(b.time ? x * 60 : x)); save(); renderParentInfo(); syncSend(null);
   };
 });
-$('#btnSyncNow').onclick = async () => {
-  $('#syncStatus').textContent = 'Odesílám…';
-  const ok = await syncSend(null);
-  renderSyncStatus();
-  if (!ok && !S.settings.syncUrl) $('#syncStatus').textContent = 'Nejdřív vyplň adresu a klíč a ulož nastavení.';
-};
-$('#btnSyncLoad').onclick = async () => {
-  if (!confirm('Nahradit všechna data v tomhle zařízení zálohou z Google Tabulky?')) return;
-  $('#syncStatus').textContent = 'Načítám…';
-  try { await syncRestore(); renderParentInfo(); openSettings(); $('#syncStatus').textContent = 'Obnoveno ze zálohy ✓'; }
-  catch (e) { $('#syncStatus').textContent = `Nepovedlo se: ${e.message || e}`; }
-};
 $('#btnReset').onclick = () => {
   if (!confirm('Opravdu smazat sbírku, pokladničku, poukázky i statistiky? Nastavení zůstane.')) return;
   const settings = S.settings;
   localStorage.removeItem(STORE_KEY);
-  S = loadState(); S.settings = settings; save(); renderParentInfo();
+  S = loadState(); S.settings = settings; save(); renderParentInfo(); syncSend(null);
 };
 
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 show('home');
-if (S.settings.syncUrl && S.syncQueue.length) syncSend(null); // dohnat kola odehraná bez připojení
+// Uložit kola odehraná bez připojení a stáhnout změny od rodičů (nastavení, výběry z konta).
+syncSend(null);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#game').hidden) syncSend(null); });
+window.addEventListener('online', () => syncSend(null));

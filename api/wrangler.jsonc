@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pocitani-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://lukashouf.cz,https://www.lukashouf.cz,https://hoposon.github.io,http://127.0.0.1:8765,http://localhost:8765"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "pocitani", "database_id": "04d2f8fb-c0f3-4601-b7ae-535751b5c23c" }
+  ]
+}

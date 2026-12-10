@@ -1,0 +1,17 @@
+{
+  "name": "pocitani-api",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "schema": "wrangler d1 execute pocitani --remote --file=schema.sql"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  },
+  "private": true
+}
