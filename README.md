@@ -78,8 +78,10 @@ Volitelné. Bez přihlášení aplikace funguje jako dřív, jen v tom jednom pr
 
 - **Rodina** = rodiče (e-mail + heslo) a děti (jen jméno, nepřihlašují se). Registrace je jen na pozvánku
   od správce, na [stránce pro rodiče](rodice.html). Tam se přidávají další rodiče a děti.
-- **Tablet** přihlásí rodič jednou: v aplikaci *Pro rodiče → Rodinný účet*, přihlásit se a vybrat dítě.
-  Tablet pak zůstane přihlášený jako to dítě. Do nastavení se pak vstupuje heslem rodiče
+- **Tablet** přihlásí rodič jednou: v aplikaci *Pro rodiče → Rodinný účet* (nebo stačí být přihlášený
+  na stránce pro rodiče ve stejném prohlížeči) a vybrat, které děti na něm budou počítat.
+  Je-li jich víc, přepínají se na úvodní obrazovce v „Kdo počítá?“, bez hesla a i bez internetu;
+  každé dítě má svoje data zvlášť. Do nastavení se vstupuje heslem rodiče
   (bez internetu příkladem typu 17 × 13). Heslo se v tabletu neukládá.
 - **Stránka pro rodiče** (`rodice.html`): konto odměn s vyplácením, přehled, co mu nejde, poslední kola
   a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplata z konta se na tabletu odečte při příštím připojení.

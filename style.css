@@ -335,3 +335,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .pair-banner { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 16px; margin: 4px 0 14px; }
 .pair-banner .row-btns { margin-top: 8px; }
 .pair-banner small { color: var(--muted); }
+.kid-switch { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; color: var(--muted); font-weight: 700; }
+.kid-switch .chip { font-weight: 700; color: var(--ink); }
+.kid-switch .chip.active { background: var(--accent); }
+.sub-head .parent-link { margin-left: auto; text-decoration: none; color: var(--ink); }
+.kid-list { display: grid; gap: 6px; margin: 8px 0; }
+.kid-list > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#settings fieldset > p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -139,11 +139,28 @@ const WORD_TEMPLATES = {
 // Šablona „V krabici bylo schováno a …“ potřebuje a ≥ 5 kvůli gramatice („bylo 5 kuliček“) – jinak se přeskočí.
 
 /* ---------- stav ---------- */
-const STORE_KEY = 'hugo-pocitani-v1';
+const STORE_KEY = 'hugo-pocitani-v1';                  // zařízení bez rodinného účtu
+const kidKey = id => `pocitani-kid-${id}`;             // dítě z rodinného účtu (každé zvlášť)
+const ACC_KEY = 'pocitani-account';
+function loadAcc() {
+  let a = {};
+  try { a = JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { /* prázdné */ }
+  if (a.token && a.childId && !a.kids) {   // dřív jen jedno dítě na zařízení
+    const st = localStorage.getItem(STORE_KEY);
+    if (st) { localStorage.setItem(kidKey(a.childId), st); localStorage.removeItem(STORE_KEY); }
+    a = { active: a.childId, kids: { [a.childId]: { token: a.token, name: a.childName, settingsAt: a.settingsAt, settingsDirty: a.settingsDirty, settingsEditedAt: a.settingsEditedAt } } };
+    localStorage.setItem(ACC_KEY, JSON.stringify(a));
+  }
+  return { kids: {}, active: null, ...a };
+}
+let ACC = loadAcc();
+const saveAcc = () => localStorage.setItem(ACC_KEY, JSON.stringify(ACC));
+const kid = () => ACC.kids[ACC.active] || null;
+const storeKey = () => (kid() ? kidKey(ACC.active) : STORE_KEY);
 
 function loadState() {
   let s = {};
-  try { s = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { /* prázdné */ }
+  try { s = JSON.parse(localStorage.getItem(storeKey())) || {}; } catch (e) { /* prázdné */ }
   const set = s.settings || {};
   delete set.videoMax; delete set.gameMax; // dřív minuty, teď vteřiny (videoSec, gameSec)
   if (set.addSubMax > 100) set.addSubMax = 100; // nad 100 jsou teď bonusové příklady
@@ -180,7 +197,7 @@ function loadState() {
   };
 }
 let S = loadState();
-const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(S));
+const save = () => localStorage.setItem(storeKey(), JSON.stringify(S));
 
 /* ---------- zvuky ---------- */
 let AC;
@@ -666,6 +683,7 @@ function renderHome() {
   $('#homeStickers').textContent = Object.keys(S.stickers).length;
   $('#homeVouchers').textContent = S.vouchers.filter(v => !v.used).length;
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
+  renderKidSwitch();
   renderPairBanner();
 }
 
@@ -1556,15 +1574,15 @@ function syncSkills() {
     .map(s => [s.label, s.wrong, s.right, `${Math.min(s.box, LEARNED)} / ${LEARNED}`, s.box >= LEARNED ? 'ano' : 'ne']);
 }
 /* ---------- rodinný účet a ukládání na server ----------
-   ACC = { token, childId, childName, settingsAt, settingsDirty, settingsEditedAt }
-   token je token zařízení: tablet jím ukládá kola a stav dítěte. Heslo rodiče se v tabletu neukládá. */
-const ACC_KEY = 'pocitani-account';
-let ACC = (() => { try { return JSON.parse(localStorage.getItem(ACC_KEY)) || {}; } catch (e) { return {}; } })();
-const saveAcc = () => localStorage.setItem(ACC_KEY, JSON.stringify(ACC));
+   Na jednom zařízení může počítat víc dětí. ACC (viz začátek souboru) = { kids: { id: kid }, active: id },
+   kid = { token, name, settingsAt, settingsDirty, settingsEditedAt }. token je token zařízení pro to dítě.
+   Data každého dítěte jsou v localStorage zvlášť (kidKey). Heslo rodiče se v zařízení neukládá. */
 let parentToken = '';   // jen v paměti, po odemčení nastavení heslem
 // Přihlášení ze stránky pro rodiče (rodice.html) na stejném zařízení: aplikace podle něj nabídne výběr dítěte.
 const PARENT_TOKEN_KEY = 'pocitani-parent-token';
 const storedParentToken = () => localStorage.getItem(PARENT_TOKEN_KEY) || '';
+const kidIds = () => Object.keys(ACC.kids).map(Number);
+const anyKidToken = () => (Object.values(ACC.kids)[0] || {}).token || '';
 
 function syncState() {
   const st = JSON.parse(JSON.stringify(S));
@@ -1578,105 +1596,156 @@ function syncSend(row) {
     if (S.syncQueue.length > 300) S.syncQueue.shift();
   }
   save();
-  if (!ACC.token) return Promise.resolve(false);
+  if (!kid()) return Promise.resolve(false);
   if (syncing) return syncing.then(() => syncSend(null));
   syncing = syncNow().finally(() => { syncing = null; });
   return syncing;
 }
+// Ukládá vždy aktivní dítě. Přepnutí dítěte počká, než doběhne (switchKid).
 async function syncNow() {
+  const id = ACC.active, k = kid();
   const sent = S.syncQueue.slice();
   const body = {
     rounds: sent.filter(r => r.uid),
     state: syncState(),
     summary: { summary: syncSummary(), skills: syncSkills() },
-    knownSettingsAt: ACC.settingsAt || 0,
+    knownSettingsAt: k.settingsAt || 0,
   };
-  if (ACC.settingsDirty) { body.settings = S.settings; body.settingsAt = ACC.settingsEditedAt || Date.now(); }
+  if (k.settingsDirty) { body.settings = S.settings; body.settingsAt = k.settingsEditedAt || Date.now(); }
   try {
-    const d = await api('/api/device/sync', { method: 'POST', body, token: ACC.token });
+    const d = await api('/api/device/sync', { method: 'POST', body, token: k.token });
     S.syncQueue = S.syncQueue.filter(r => !sent.includes(r));
-    if (ACC.settingsDirty && d.settingsAt === body.settingsAt) ACC.settingsDirty = false;
-    if (d.settings) { S.settings = mergeSettings(d.settings); ACC.settingsDirty = false; }
-    ACC.settingsAt = d.settingsAt;
+    if (k.settingsDirty && d.settingsAt === body.settingsAt) k.settingsDirty = false;
+    if (d.settings) { S.settings = mergeSettings(d.settings); k.settingsDirty = false; }
+    k.settingsAt = d.settingsAt;
+    k.name = S.settings.name || k.name;
     for (const p of d.payouts || []) if (p.kind in BANKS) S[p.kind] = Math.max(0, S[p.kind] - p.amount);
     S.lastSync = Date.now(); S.syncError = '';
     saveAcc(); save();
-    if (d.settings && !$('#home').hidden) renderHome();
+    if (!$('#home').hidden) renderHome();
     if ((d.payouts || []).length) await syncNow(); // poslat stav už po odečtení
     return true;
   } catch (e) {
     S.syncError = String(e.message || e); save();
-    if (e.status === 401) { ACC = {}; saveAcc(); }   // tablet byl odhlášen (dítě smazané)
+    if (e.status === 401) removeKid(id);   // dítě bylo smazané z účtu
     return false;
   }
 }
 
-// Rodič na tabletu: přihlášení a výběr dítěte.
-async function pairChild(childId) {
-  if (ACC.token && S.syncQueue.length && !await syncSend(null)
-    && !confirm('Na tabletu jsou neodeslaná kola (není připojení). Přepnutím se ztratí. Pokračovat?')) return;
+// Přepnutí dítěte na úvodní obrazovce: bez hesla, funguje i bez internetu.
+async function switchKid(id) {
+  if (id === ACC.active || !ACC.kids[id]) return;
+  if (syncing) await syncing;
+  save();
+  ACC.active = id; saveAcc();
+  S = loadState();
+  show('home');
+  syncSend(null);
+}
+
+function removeKid(id) {
+  delete ACC.kids[id];
+  localStorage.removeItem(kidKey(id));
+  if (ACC.active === id) ACC.active = kidIds()[0] || null;
+  saveAcc();
+  S = loadState();
+}
+
+// Rodič přidá dítě na zařízení (potřebuje parentToken).
+async function pairChild(childId, activate = true) {
   const d = await api(`/api/children/${childId}/device`, { method: 'POST', token: parentToken });
   const c = d.child;
-  const switching = ACC.childId && ACC.childId !== c.id;
-  if (c.state) localStorage.setItem(STORE_KEY, JSON.stringify(c.state));
-  else if (switching || ACC.childId === c.id) localStorage.removeItem(STORE_KEY);
+  const known = ACC.kids[c.id], first = !kidIds().length;
+  if (ACC.active) { if (syncing) await syncing; save(); }
+  if (!known) {
+    if (c.state) localStorage.setItem(kidKey(c.id), JSON.stringify(c.state));
+    else if (first && localStorage.getItem(STORE_KEY)) localStorage.setItem(kidKey(c.id), localStorage.getItem(STORE_KEY)); // první dítě převezme data nepřihlášeného zařízení
+    else localStorage.removeItem(kidKey(c.id));
+    if (first) localStorage.removeItem(STORE_KEY);
+  }
+  ACC.kids[c.id] = known ? { ...known, token: d.token, name: c.name }
+    : { token: d.token, name: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now() };
+  // nastavení ze serveru (nové dítě bez nastavení dostane výchozí a nahraje je)
+  const prev = ACC.active;
+  ACC.active = c.id;
   S = loadState();
-  ACC = { token: d.token, childId: c.id, childName: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now() };
-  S.settings = mergeSettings(c.settings || { ...DEFAULT_SETTINGS, name: c.name });
-  saveAcc(); save();
-  await syncSend(null);
+  if (!known) S.settings = mergeSettings(c.settings || { ...DEFAULT_SETTINGS, name: c.name });
+  save();
+  if (!activate && prev) { ACC.active = prev; S = loadState(); }
+  saveAcc();
+  if (ACC.active === c.id) await syncSend(null);
 }
+
+async function unpair() {
+  if (!await syncSend(null) && !confirm('Nepodařilo se uložit poslední data na server. Odhlásit i tak?')) return;
+  for (const id of kidIds()) localStorage.removeItem(kidKey(id));
+  ACC = { kids: {}, active: null }; saveAcc(); parentToken = '';
+  localStorage.removeItem(STORE_KEY);
+  S = loadState(); save();
+}
+
+/* ---------- úvodní obrazovka: kdo počítá ---------- */
+function renderKidSwitch() {
+  const el = $('#kidSwitch');
+  const ids = kidIds();
+  el.hidden = ids.length < 2;
+  if (el.hidden) return;
+  el.innerHTML = `<span>Kdo počítá?</span>` + ids.map(id =>
+    `<button class="chip ${id === ACC.active ? 'active' : ''}" type="button" data-kid="${id}">${esc(ACC.kids[id].name)}</button>`).join('');
+  $$('[data-kid]', el).forEach(b => b.onclick = () => switchKid(+b.dataset.kid));
+}
+
 let pairFam = null;
 async function renderPairBanner() {
   const el = $('#pairBanner');
-  if (ACC.token || !storedParentToken()) { el.hidden = true; return; }
+  if (kidIds().length || !storedParentToken()) { el.hidden = true; return; }
   try { if (!pairFam) pairFam = await api('/api/family', { token: storedParentToken() }); }
   catch (e) { if (e.status === 401) localStorage.removeItem(PARENT_TOKEN_KEY); el.hidden = true; return; }
-  if (ACC.token) { el.hidden = true; return; }
+  if (kidIds().length) { el.hidden = true; return; }
+  const kids = pairFam.children;
   el.innerHTML = `<b>Kdo bude na tomhle zařízení počítat?</b> <small>(${esc(pairFam.family.name)})</small>
-    <div class="row-btns">${pairFam.children.map(c => `<button class="btn" type="button" data-pair="${c.id}">${esc(c.name)}</button>`).join('')
-      || 'Nejdřív přidej dítě na stránce pro rodiče.'}</div>`;
+    <div class="row-btns">${kids.map(c => `<button class="btn" type="button" data-pair="${c.id}">${esc(c.name)}</button>`).join('')
+      || 'Nejdřív přidej dítě na stránce pro rodiče.'}
+      ${kids.length > 1 ? '<button class="btn btn-primary" type="button" data-pair="all">Všechny děti</button>' : ''}</div>`;
   el.hidden = false;
-  $$('[data-pair]', el).forEach(b => b.onclick = () => pairWithStored(+b.dataset.pair));
+  $$('[data-pair]', el).forEach(b => b.onclick = () =>
+    pairWithStored(b.dataset.pair === 'all' ? kids.map(c => c.id) : [+b.dataset.pair]));
 }
-async function pairWithStored(id) {
+async function pairWithStored(ids) {
   const keep = parentToken;
   parentToken = storedParentToken();
-  try { await pairChild(id); } catch (e) { alert(e.message); }
+  try { for (const [i, id] of ids.entries()) await pairChild(id, i === 0); } catch (e) { alert(e.message); }
   parentToken = keep;
   pairFam = null;
   show('home');
 }
 
-async function unpair() {
-  if (!await syncSend(null) && !confirm('Nepodařilo se uložit poslední data na server. Odhlásit i tak?')) return;
-  ACC = {}; saveAcc(); parentToken = '';
-  localStorage.removeItem(STORE_KEY);
-  S = loadState(); save();
-}
-
+/* ---------- nastavení: rodinný účet ---------- */
 function renderAccount() {
   const el = $('#account');
   if (!el) return;
   const st = S.syncError ? `⚠️ Poslední uložení selhalo: ${esc(S.syncError)}${S.syncQueue.length ? ` Čeká ${S.syncQueue.length} kol.` : ''}`
     : S.lastSync ? `Uloženo na server ${new Date(S.lastSync).toLocaleString('cs-CZ')}.` : '';
-  if (ACC.token) {
-    el.innerHTML = `<p>Tablet je přihlášený jako <b>${esc(ACC.childName || S.settings.name)}</b>. Kola, odměny i nastavení se ukládají do rodinného účtu.</p>
+  if (kid()) {
+    const names = kidIds().map(id => esc(ACC.kids[id].name)).join(', ');
+    el.innerHTML = `<p>Na tomhle zařízení počítá: <b>${names}</b>. Teď je vybrané <b>${esc(kid().name)}</b>
+      ${kidIds().length > 1 ? '(přepíná se na úvodní obrazovce, bez hesla)' : ''}.
+      Kola, odměny i nastavení se ukládají do rodinného účtu.</p>
       <p class="note">${st}</p>
       <div class="row-btns">
         <button class="btn small" type="button" id="accSync">Uložit teď</button>
-        <button class="btn small" type="button" id="accSwitch">Přepnout dítě</button>
-        <button class="btn small" type="button" id="accLogout">Odhlásit tablet</button>
+        <button class="btn small" type="button" id="accKids">Které děti tu počítají</button>
+        <button class="btn small" type="button" id="accLogout">Odhlásit zařízení</button>
       </div>
       <div id="accPick"></div>`;
     $('#accSync').onclick = async () => { $('#accSync').disabled = true; await syncSend(null); renderAccount(); };
-    $('#accSwitch').onclick = () => renderPicker();
+    $('#accKids').onclick = () => renderPicker();
     $('#accLogout').onclick = async () => {
-      if (!confirm('Odhlásit tablet? Data zůstanou v účtu, z tabletu se smažou.')) return;
+      if (!confirm('Odhlásit zařízení? Data zůstanou v účtu, ze zařízení se smažou.')) return;
       await unpair(); renderAccount(); openSettings();
     };
   } else {
-    el.innerHTML = `<p>Tablet není přihlášený, všechno je uložené jen v něm. Po přihlášení k rodinnému účtu se kola a odměny ukládají na server
+    el.innerHTML = `<p>Zařízení není přihlášené, všechno je uložené jen v něm. Po přihlášení k rodinnému účtu se kola a odměny ukládají na server
       a uvidíš je na <a href="rodice.html" target="_blank">stránce pro rodiče</a>. Účet založíš tamtéž.</p>
       <div id="accPick"></div>`;
     renderPicker();
@@ -1705,14 +1774,23 @@ async function renderPicker() {
   box.innerHTML = '<p class="note">Načítám…</p>';
   try {
     const fam = await api('/api/family', { token: parentToken });
-    box.innerHTML = `<p>Kdo bude na tomhle tabletu počítat? (${esc(fam.family.name)})</p>
-      <div class="row-btns">${fam.children.map(c => `<button class="btn" type="button" data-child="${c.id}">${c.id === ACC.childId ? '✓ ' : ''}${esc(c.name)}</button>`).join('')}</div>
-      <form class="acc-login" id="accNew"><label>Nové dítě <input name="name" type="text" placeholder="jméno" required></label>
-        <button class="btn small" type="submit">Přidat</button></form>
+    box.innerHTML = `<p>Které děti budou na tomhle zařízení počítat? (${esc(fam.family.name)})</p>
+      <div class="kid-list">${fam.children.map(c => ACC.kids[c.id]
+        ? `<div>✓ <b>${esc(c.name)}</b> <button class="btn small" type="button" data-unpair="${c.id}">Odebrat ze zařízení</button></div>`
+        : `<div>${esc(c.name)} <button class="btn small btn-primary" type="button" data-child="${c.id}">Přidat na zařízení</button></div>`).join('')}</div>
+      <form class="acc-login" id="accNew"><label>Nové dítě v rodině <input name="name" type="text" placeholder="jméno" required></label>
+        <button class="btn small" type="submit">Založit</button></form>
       <span class="gate-err" id="accErr"></span>`;
     $$('[data-child]', box).forEach(b => b.onclick = async () => {
-      try { await pairChild(+b.dataset.child); renderAccount(); openSettings(); }
-      catch (err) { $('#accErr').textContent = err.message; }
+      b.disabled = true;
+      try { await pairChild(+b.dataset.child, !kid()); openSettings(); renderPicker(); }
+      catch (err) { $('#accErr').textContent = err.message; b.disabled = false; }
+    });
+    $$('[data-unpair]', box).forEach(b => b.onclick = async () => {
+      const id = +b.dataset.unpair;
+      if (!confirm(`Odebrat ${ACC.kids[id].name} z tohoto zařízení? Data zůstanou v účtu.`)) return;
+      if (id === ACC.active && !await syncSend(null) && !confirm('Poslední kola se nepodařilo uložit na server. Odebrat i tak?')) return;
+      removeKid(id); openSettings(); renderPicker();
     });
     $('#accNew').onsubmit = async e => {
       e.preventDefault();
@@ -1778,7 +1856,7 @@ function renderAlbum() {
    ========================================================= */
 let gateAnswer = 0;
 function openGate(offline) {
-  const acc = ACC.token && !offline && navigator.onLine !== false;
+  const acc = anyKidToken() && !offline && navigator.onLine !== false;
   $('#gateAcc').hidden = !acc;
   $('#gateMath').hidden = acc;
   $('#gateErr').textContent = offline ? 'Bez internetu. Odpověz na příklad.' : '';
@@ -1800,7 +1878,7 @@ async function submitGate(e) {
   }
   $('#gateErr').textContent = 'Ověřuji…';
   try {
-    const d = await api('/api/device/unlock', { method: 'POST', body: { email: $('#gateEmail').value, password: $('#gatePw').value }, token: ACC.token });
+    const d = await api('/api/device/unlock', { method: 'POST', body: { email: $('#gateEmail').value, password: $('#gatePw').value }, token: anyKidToken() });
     parentToken = d.token;
     localStorage.setItem('pocitani-parent-email', $('#gateEmail').value.trim());
     openSettings();
@@ -1838,10 +1916,10 @@ function renderParentInfo() {
 function saveSettings(e) {
   e.preventDefault();
   S.settings = readSettingsForm($('#settingsForm'), S.settings);
-  if (ACC.token) { ACC.settingsDirty = true; ACC.settingsEditedAt = Date.now(); saveAcc(); }
+  if (kid()) { kid().settingsDirty = true; kid().settingsEditedAt = Date.now(); kid().name = S.settings.name; saveAcc(); }
   save();
   $('#savedMsg').textContent = 'Uloženo ✓';
-  if (ACC.token) syncSend(null).then(ok => { if (!ok) $('#savedMsg').textContent = 'Uloženo v tabletu ✓ (na server až bude připojení)'; renderAccount(); });
+  if (kid()) syncSend(null).then(ok => { if (!ok) $('#savedMsg').textContent = 'Uloženo v tabletu ✓ (na server až bude připojení)'; renderAccount(); });
 }
 
 /* =========================================================
@@ -1899,7 +1977,7 @@ $$('[data-payout]').forEach(btn => {
 $('#btnReset').onclick = () => {
   if (!confirm('Opravdu smazat sbírku, pokladničku, poukázky i statistiky? Nastavení zůstane.')) return;
   const settings = S.settings;
-  localStorage.removeItem(STORE_KEY);
+  localStorage.removeItem(storeKey());
   S = loadState(); S.settings = settings; save(); renderParentInfo(); syncSend(null);
 };
 
@@ -1911,8 +1989,10 @@ show('home');
   if (m) {
     history.replaceState(null, '', location.pathname);
     // přepnutí už spárovaného zařízení jen po potvrzení (odkaz může přijít odkudkoli)
-    if (storedParentToken() && ACC.childId !== +m[1]
-      && (!ACC.token || confirm(`Na tomhle zařízení teď počítá ${ACC.childName}. Přepnout na jiné dítě?`))) pairWithStored(+m[1]);
+    const id = +m[1];
+    if (ACC.kids[id]) switchKid(id);   // už je na zařízení: přepnout jde i bez hesla
+    // přidat dítě na už přihlášené zařízení jen po potvrzení (odkaz může přijít odkudkoli)
+    else if (storedParentToken() && (!kidIds().length || confirm('Přidat další dítě na tohle zařízení?'))) pairWithStored([id]);
   }
 }
 // Uložit kola odehraná bez připojení a stáhnout změny od rodičů (nastavení, výběry z konta).

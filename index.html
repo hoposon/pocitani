@@ -21,6 +21,7 @@
     <button class="icon-btn" id="btnParent" title="Pro rodiče" aria-label="Nastavení pro rodiče">⚙️</button>
   </header>
 
+  <div class="kid-switch" id="kidSwitch" hidden></div>
   <div class="pair-banner" id="pairBanner" hidden></div>
 
   <div class="treasury">
@@ -237,18 +238,9 @@
   <header class="sub-head">
     <button class="icon-btn" data-go="home" aria-label="Zpět">←</button>
     <h2>Nastavení</h2>
+    <a class="btn small parent-link" href="rodice.html" target="_blank">👪 Stránka pro rodiče</a>
   </header>
-  <form id="settingsForm" class="settings">
-    <div class="settings-fields"></div>
-    <button class="btn btn-primary" type="submit">Uložit</button>
-    <span class="saved" id="savedMsg"></span>
-  </form>
-
   <div class="settings">
-    <fieldset>
-      <legend>Rodinný účet</legend>
-      <div id="account"></div>
-    </fieldset>
     <fieldset>
       <legend>Konto</legend>
       <p>💰 Teď: <b id="setMoney">0</b> Kč · celkem vyděláno: <b id="setMoneyTotal">0</b> Kč
@@ -262,6 +254,19 @@
       <legend>Statistika</legend>
       <div id="stats"></div>
     </fieldset>
+    <fieldset>
+      <legend>Rodinný účet</legend>
+      <div id="account"></div>
+    </fieldset>
+  </div>
+
+  <form id="settingsForm" class="settings">
+    <div class="settings-fields"></div>
+    <button class="btn btn-primary" type="submit">Uložit</button>
+    <span class="saved" id="savedMsg"></span>
+  </form>
+
+  <div class="settings">
     <fieldset>
       <legend>Data</legend>
       <button class="btn btn-danger" id="btnReset">Smazat všechno (sbírku, konto, statistiky)</button>
