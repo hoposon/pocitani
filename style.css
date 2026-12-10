@@ -195,12 +195,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .gate-form { text-align: center; font-size: 1.4rem; margin-top: 40px; display: grid; gap: 12px; justify-items: center; }
 .gate-form input { font-size: 1.6rem; width: 160px; padding: 8px; border-radius: 12px; border: 2px solid #cdbf9b; text-align: center; }
 .gate-err { color: var(--bad); }
-.settings { display: grid; gap: 14px; margin-top: 16px; }
+.settings, .settings-fields { display: grid; gap: 14px; }
+.settings { margin-top: 16px; }
 .settings fieldset { border: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px; display: grid; gap: 10px; }
 .settings legend { font-weight: 800; font-size: 1.15rem; float: left; padding: 0; margin-bottom: 4px; }
 .settings label { display: grid; gap: 4px; color: var(--muted); }
 .settings label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
-.settings input[type=text], .settings input[type=number], .settings select, .settings textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid #e2d6b8; color: var(--ink); background: #fffdf7; }
+.settings input[type=text], .settings input[type=number], .settings input[type=email], .settings input[type=password], .settings select, .settings textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid #e2d6b8; color: var(--ink); background: #fffdf7; }
 .settings input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent-2); }
 .rows { display: flex; flex-wrap: wrap; gap: 6px; }
 .row-chk { display: block !important; }
