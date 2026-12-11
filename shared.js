@@ -49,7 +49,6 @@ const DEFAULT_SETTINGS = {
   shopCoins: true,     // Obchod: vracet mincemi
   shopUpgrades: true,  // Obchod: tržba → pokladna → vybavení
   shopQueue: false,    // Obchod: trpělivost zákazníků (časový tlak)
-  shopMul: true,       // Velký obchod: víc kusů stejného zboží (násobilka)
   moneyMax: 2,
   videoSec: 60,
   gameSec: 60,
@@ -125,7 +124,6 @@ const SETTINGS_FORM_HTML = `
       <label class="check"><input name="shopCoins" type="checkbox"> Vracet mincemi a bankovkami (jinak napsat číslo)</label>
       <label class="check"><input name="shopUpgrades" type="checkbox"> Za tržbu si kupovat zboží a vybavení obchodu</label>
       <label class="check"><input name="shopQueue" type="checkbox"> Zákazníci mají trpělivost a můžou odejít (časový tlak)</label>
-      <label class="check"><input name="shopMul" type="checkbox"> Velký obchod: víc kusů stejného zboží, třeba 6 vajec po 4 Kč (násobilka)</label>
     </fieldset>
 
     <fieldset>
@@ -171,7 +169,6 @@ function fillSettingsForm(f, s) {
   f.shopCoins.checked = s.shopCoins;
   f.shopUpgrades.checked = s.shopUpgrades;
   f.shopQueue.checked = s.shopQueue;
-  f.shopMul.checked = s.shopMul;
   f.moneyMax.value = s.moneyMax;
   f.videoMax.value = s.videoSec / 60;
   f.bonus.checked = s.bonus;
@@ -218,7 +215,6 @@ function readSettingsForm(f, prev) {
     shopCoins: f.shopCoins.checked,
     shopUpgrades: f.shopUpgrades.checked,
     shopQueue: f.shopQueue.checked,
-    shopMul: f.shopMul.checked,
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
     videoSec: minToSec(f.videoMax.value, 60),
     gameSec: minToSec(f.gameMax.value, 60),

@@ -60,12 +60,12 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
+  - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
+    spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
     - **vracení mincemi** (1–50 Kč) místo psaní čísla, hvězdička navíc za nejmenší počet mincí,
     - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje nové zboží a vybavení (zvonek, kočka, cedule… až po obchodní dům za 1500 Kč),
     - **trpělivost zákazníků**: ubývá jim čas, kdo se nedočká, odejde bez nákupu (výchozí vypnuto).
-    - **násobilka ve Velkém obchodě**: zákazník chce víc kusů jedné věci (6 vajec po 4 Kč), nejdřív se spočítá
-      součin, pak součet a vrácení.
 
 ## Slovní úlohy
 

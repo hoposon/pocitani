@@ -3,7 +3,8 @@
    Desítky / Stovky: najdi dvojice, které dají 10 (nebo 100), za minutu co nejvíc.
    Obchod: spočítej nákup a vrať zákazníkovi (mincemi), vydělané peníze jdou do pokladny obchodu
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
-   Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue, shopMul).
+   Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
+  Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue).
    Používá pomocné funkce a stav z app.js (S, save, show, $, $$, rnd, pick, shuffle, esc, plural, SFX, confetti).
    ========================================================= */
 (function () {
@@ -194,11 +195,11 @@
     return out;
   }
 
-  function makeCustomer(big) {
+  function makeCustomer(big, market) {
     const pool = shopItems();
     let items, total;
-    // Velký obchod: zhruba tři z pěti zákazníků chtějí víc kusů jedné věci → malá násobilka
-    const mul = big && S.settings.shopMul && Math.random() < 0.6;
+    // Tržnice: každý zákazník chce víc kusů jedné věci → malá násobilka
+    const mul = market;
     do {
       const n = big && !mul ? rnd(1, 3) : rnd(1, 2);
       items = shuffle(pool.slice()).slice(0, n).map(([e, name]) => ({ e, name, qty: 1, unit: 0, price: big ? rnd(5, 45) : rnd(1, 9) }));
@@ -219,13 +220,13 @@
 
   function startShop(key) {
     stopPatience();
-    const big = key === 'shop100', set = S.settings;
+    const market = key === 'shopmul', big = key === 'shop100' || market, set = S.settings;
     P = {
-      key, big, customers: [], idx: 0, step: 0, stars: 0, max: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
+      key, big, market, customers: [], idx: 0, step: 0, stars: 0, max: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
       coins: set.shopCoins, queue: set.shopQueue, gone: 0, timer: null, patLeft: 0, patMax: 1, lastTick: 0,
     };
     for (let i = 0; i < CUSTOMERS; i++) {
-      const c = makeCustomer(big);
+      const c = makeCustomer(big, market);
       P.customers.push(c);
       P.max += 2 * c.steps.length + (P.coins ? 1 : 0); // + hvězdička za nejmíň mincí
     }
