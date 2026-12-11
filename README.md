@@ -6,6 +6,12 @@ Všechno se ukládá do `localStorage` v zařízení.
 
 ## Jak to funguje
 
+- Úvodní obrazovka má sekce: **🔢 Počítání** (Přes desítku, Sčítání a odčítání, Malá násobilka, Míchanice),
+  **🌍 Ze života** (Slovní úlohy, Hodiny) a **⭐ Navíc** (Bonusové příklady, Hry s čísly).
+- **Hodiny** jsou normální kolo (časový limit ×1,5, písmenka hesla, odměny). Úlohy míchají obě varianty
+  (ciferník → vybrat čas ze čtyř, čas → vybrat ze čtyř ciferníků) a úrovně do maxima z nastavení: celé a půl,
+  čtvrtě (česky „čtvrt na pět“) a po 5 minutách ve 24hodinovém čase (16:30, u ciferníku s nápovědou „Je odpoledne“).
+  Mezi možnostmi jsou typické záměny (o hodinu vedle, ráno × odpoledne). Logika je v [clock.js](clock.js).
 - Kolo má tolik příkladů, kolik písmen má **tajné heslo** (4–12 podle nastavení).
 - Každý příklad má časový limit. Při chybě nebo vypršení času je **druhý pokus** (s nápovědou),
   potom se ukáže výsledek a **postup, jak to spočítat** (rozklad, desítkové rámečky, 5 × n + …).
@@ -59,10 +65,6 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
 - **Hry s čísly** ([games.js](games.js)), bez odměn, jen rekordy a srovnání s minulou hrou:
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
-  - **Hodiny**: 10 úloh, střídavě ciferník → vybrat čas ze čtyř a čas → vybrat ze čtyř ciferníků. Tři úrovně: celé
-    a půl, se čtvrtěmi (česky „čtvrt na pět“, „tři čtvrtě na osm“) a po 5 minutách ve 24hodinovém čase (16:30, u
-    ciferníku s nápovědou „Je odpoledne“). Mezi možnostmi jsou typické záměny (půl třetí × půl
-    čtvrté); po chybě se vysvětlí, kam ukazuje velká a malá ručička.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.

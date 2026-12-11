@@ -373,7 +373,19 @@ function genForMode(mode) {
   if (mode === 'addsub') return genAddSub();
   if (mode === 'word') return genWord();
   if (mode === 'bonus') return genBonus();
+  if (mode === 'clock') return genClock();
   return genMul();
+}
+
+/** Hodiny: míchají se úrovně do nastaveného maxima a obě varianty (ciferník → čas, čas → ciferník). */
+function genClock() {
+  const top = Math.min(3, Math.max(1, S.settings.clockLevel || 3));
+  const lvl = rnd(1, top), rev = Math.random() < 0.5;
+  const c = CLOCK.make(lvl, rev);
+  return {
+    mode: 'clock', op: 'clock', a: c.h, b: c.m, result: c.right, clock: c,
+    key: `clock:${lvl}:${rev ? 'r' : 'f'}:${c.right}`, label: `🕒 ${CLOCK.label(lvl, c.h, c.m)}`,
+  };
 }
 
 function prepare(raw) {
@@ -445,6 +457,7 @@ const LEARNED = 3;
 const SKILL_MODES = { mul: ['mul', 'mix'], ten: ['desitka', 'addsub', 'mix'], jump: ['bonus'] };
 
 function skillOf(t) {
+  if (t.mode === 'clock') return null;
   if (t.op === '×' || t.op === ':') {
     const [x, y] = t.op === '×' ? [t.a, t.b] : [t.b, t.result];
     const m = Math.min(x, y), n = Math.max(x, y);
@@ -630,6 +643,7 @@ function explainAddSub(t) {
 }
 
 function explain(t) {
+  if (t.mode === 'clock') return [CLOCK.why(t.clock.lvl, t.a, t.b)];
   const L = [];
   if (t.mode === 'word') L.push(`Počítáme: <b>${t.a} ${OPS[t.op]} ${t.b} = ${t.result}</b>`);
   if (t.op === '+' || t.op === '-') return L.concat(explainAddSub(t));
@@ -641,6 +655,11 @@ function explain(t) {
 }
 
 function hint(t) {
+  if (t.mode === 'clock') {
+    return t.clock.lvl === 3 && !t.clock.rev
+      ? '💡 Velká ručička ukazuje minuty (každé číslo je 5 minut), malá hodiny. A je ráno, nebo odpoledne?'
+      : '💡 Velká ručička ukazuje minuty, malá hodiny. Když je malá mezi dvěma čísly, platí to menší.';
+  }
   const sp = splitTen(t);
   if (sp && t.op === '+') return `💡 Kolik chybí od ${t.a} do ${sp.mid}? Pak přičti zbytek.`;
   if (sp && t.op === '-') return `💡 Nejdřív odečti ${sp.p1}, ať jsi na ${sp.mid}. Pak odečti zbytek.`;
@@ -755,6 +774,9 @@ function renderTask() {
       t.jumps.map((_, i) => `${op(o)}${box(i)}`).join('') + `${brk}${op('=')}${box(k)}` +
       `${brk}<span class="stops" id="stops"></span>`;
     $('#taskHelp').textContent = `Skoč přes stovku: nejdřív ${t.op === '+' ? 'přičti' : 'odečti'} jen tolik, abys byl na celé stovce, pak zbytek.`;
+  } else if (t.mode === 'clock') {
+    html = clockTaskHtml(t);
+    $('#taskHelp').textContent = '';
   } else if (t.mode === 'word') {
     html = `${op('=')}${box(0)}`;
     $('#taskHelp').textContent = '';
@@ -770,6 +792,9 @@ function renderTask() {
     if (S.settings.readAloud) $('.speak', story).onclick = () => speak(text);
   } else story.hidden = true;
   $('#task').innerHTML = html;
+  $('#task').classList.toggle('clock-mode', t.mode === 'clock');
+  $('#keypad').hidden = t.mode === 'clock';
+  $('#game').classList.toggle('no-keypad', t.mode === 'clock');
   $('#task').classList.toggle('long', !!t.rozklad);
   $('#task').classList.toggle('longer', t.rozklad === 'jump' && t.jumps.length > 3);
   $$('#task .box').forEach(b => b.addEventListener('click', () => {
@@ -778,6 +803,29 @@ function renderTask() {
   }));
   $('#attempt').textContent = t.review ? '🔁 Tohle ti minule nešlo' : '';
   updateBoxes();
+}
+
+function clockTaskHtml(t) {
+  const c = t.clock, lvl = c.lvl;
+  if (c.rev) {
+    return `<p class="clock-ask">Které hodiny ukazují <b class="clock-target">${esc(CLOCK.label(lvl, c.h, c.m))}</b>?</p>
+      <div class="clock-opts faces">${c.opts.map(([h, m]) => `<button class="clock-opt face" type="button" data-choice="${CLOCK.digital(h, m)}">${CLOCK.svg(h, m, true)}</button>`).join('')}</div>`;
+  }
+  return `<p class="clock-ask">${lvl === 3 ? `${CLOCK.dayPart(c.h)}. ` : ''}Kolik je hodin?</p>
+    <div class="clock-face">${CLOCK.svg(c.h, c.m)}</div>
+    <div class="clock-opts">${c.opts.map(([h, m]) => `<button class="btn clock-opt" type="button" data-choice="${CLOCK.digital(h, m)}">${esc(CLOCK.label(lvl, h, m))}</button>`).join('')}</div>`;
+}
+function chooseClock(v) {
+  if (!G || G.phase !== 'answer' || $('#game').hidden || cur().mode !== 'clock') return;
+  G.choice = v;
+  evaluate(false);
+}
+function markClock(right) {
+  const t = cur();
+  $$('#task .clock-opt').forEach(b => {
+    if (b.dataset.choice === G.choice && b.dataset.choice !== t.result) { b.classList.add('wrong'); b.disabled = true; }
+    if (right && b.dataset.choice === t.result) b.classList.add('right');
+  });
 }
 
 function updateBoxes() {
@@ -815,6 +863,7 @@ function updateBoxes() {
 
 function timeFor(t) {
   if (t.mode === 'bonus') return 0; // bonusové příklady nemají časovač
+  if (t.mode === 'clock' && S.settings.timeLimit) return S.settings.timeLimit * 1.5 * 1000;
   const base = S.settings.timeLimit;
   if (!base) return 0;
   const k = t.rozklad === 'jump' ? Math.max(2, t.expected.length / 2) : t.rozklad === 'pv' ? 2 : t.rozklad ? 1.5 : 1;
@@ -841,7 +890,7 @@ function startTimer() {
 function stopTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
 
 function onKey(k) {
-  if (!G || G.phase !== 'answer' || $('#game').hidden) return;
+  if (!G || G.phase !== 'answer' || $('#game').hidden || cur().mode === 'clock') return;
   const i = G.active;
   if (/^\d$/.test(k)) {
     if (G.locked[i]) return;
@@ -906,7 +955,13 @@ function judge(t) {
 }
 
 function evaluate(timeout) {
-  const ok = judge(cur());
+  const t = cur();
+  if (t.mode === 'clock') {
+    const ok = [!timeout && G.choice === t.result];
+    markClock(ok[0]);
+    return ok[0] ? onCorrect(ok) : onWrong(ok, timeout);
+  }
+  const ok = judge(t);
   // správný výsledek stačí, i bez rozkladu
   if (!timeout && ok[ok.length - 1]) return onCorrect(ok);
   onWrong(ok, timeout);
@@ -975,7 +1030,8 @@ function onWrong(ok, timeout) {
     msg.className = 'msg bad';
     msg.textContent = timeout ? '⏰ Čas vypršel. Podívej se, jak na to:' : 'Ani napodruhé to nevyšlo. Podívej se, jak na to:';
     const sol = $('#solution');
-    const right = t.rozklad
+    if (t.mode === 'clock') markClock(true);
+    const right = t.mode === 'clock' ? `<b>${esc(CLOCK.label(t.clock.lvl, t.a, t.b))}</b>` : t.rozklad
       ? `${t.a} ${OPS[t.op]} ${t.b} = <b>${t.result}</b>`
       : `${t.mode === 'word' ? '' : `${t.a} ${OPS[t.op]} ${t.b} `}= <b>${t.result}</b>`;
     sol.innerHTML = `<div class="right">${right}</div>` +
@@ -999,14 +1055,14 @@ function record(score) {
   if (score) { d.ms += ms; d.timed++; }
   if (score === 2) S.stats.first++; else if (score === 1) S.stats.second++; else S.stats.failed++;
   // fronta k opakování
-  const raw = { mode: t.mode, op: t.op, a: t.a, b: t.b, result: t.result, key: t.key, tpl: t.tpl, thing: t.thing, bank: t.bank };
+  const raw = { mode: t.mode, op: t.op, a: t.a, b: t.b, result: t.result, key: t.key, tpl: t.tpl, thing: t.thing, bank: t.bank, clock: t.clock, label: t.label };
   const m = S.missed.find(x => x.task.key === t.key);
   if (score === 2) {
     if (m && --m.n <= 0) S.missed = S.missed.filter(x => x !== m);
   } else {
     if (m) m.n = Math.min(m.n + (score ? 1 : 2), 5);
     else S.missed.push({ task: raw, n: score ? 1 : 2 });
-    const label = `${t.a} ${OPS[t.op]} ${t.b}`;
+    const label = t.label || `${t.a} ${OPS[t.op]} ${t.b}`;
     S.errors[label] = (S.errors[label] || 0) + 1;
     if (S.missed.length > 80) S.missed.shift();
   }
@@ -1551,7 +1607,7 @@ function roundCompare() {
 }
 
 /* ---------- řádek kola a přehled pro stránku rodičů ---------- */
-const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', mix: 'Míchanice', bonus: 'Bonusové' };
+const MODE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', word: 'Slovní úlohy', clock: 'Hodiny', mix: 'Míchanice', bonus: 'Bonusové' };
 function roundRow(got, max) {
   const d = new Date();
   return {
@@ -1564,7 +1620,7 @@ function roundRow(got, max) {
     hvezdicky: `${got} / ${max}`,
     prumer_s: G.roundAvg || '',
     odmena: G.rewardLog || '',
-    chyby: G.results.filter(r => r.score < 2).map(r => `${r.task.a} ${OPS[r.task.op]} ${r.task.b}${r.score ? ' (napodruhé)' : ''}`).join(', '),
+    chyby: G.results.filter(r => r.score < 2).map(r => `${r.task.label || `${r.task.a} ${OPS[r.task.op]} ${r.task.b}`}${r.score ? ' (napodruhé)' : ''}`).join(', '),
   };
 }
 function syncSummary() {
@@ -1943,6 +1999,8 @@ document.addEventListener('click', e => {
   if (go) { show(go.dataset.go); return; }
   const mode = e.target.closest('[data-mode]');
   if (mode) { startGame(mode.dataset.mode); return; }
+  const choice = e.target.closest('#task [data-choice]');
+  if (choice) { chooseClock(choice.dataset.choice); return; }
   const k = e.target.closest('#keypad [data-k]');
   if (k) { onKey(k.dataset.k); return; }
   const l = e.target.closest('#letterKb [data-l]');

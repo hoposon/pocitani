@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-11T19:01">
+  <link rel="stylesheet" href="style.css?v=2026-12-11T21:44">
 </head>
 <body>
 
@@ -36,6 +36,7 @@
 
   <p class="lead">Každý správný příklad ti dá <b>písmenko tajného hesla</b>. Heslo otevře <b>odměnu</b> 🎁</p>
 
+  <h3 class="modes-h">🔢 Počítání</h3>
   <div class="modes">
     <button class="mode mode-main" data-mode="desitka">
       <span class="mode-emoji">🔟</span>
@@ -47,30 +48,43 @@
       <span class="mode-title">Sčítání a odčítání</span>
       <span class="mode-sub" id="addsubSub">do 100</span>
     </button>
-    <button class="mode mode-bonus" data-mode="bonus">
-      <span class="mode-emoji">⭐</span>
-      <span class="mode-title">Bonusové příklady</span>
-      <span class="mode-sub">do 500, bez časovače</span>
-    </button>
     <button class="mode" data-mode="mul">
       <span class="mode-emoji">✖️</span>
       <span class="mode-title">Malá násobilka</span>
       <span class="mode-sub">7 × 8</span>
-    </button>
-    <button class="mode" data-mode="word">
-      <span class="mode-emoji">📖</span>
-      <span class="mode-title">Slovní úlohy</span>
-      <span class="mode-sub">Hugo má 8 kuliček…</span>
     </button>
     <button class="mode" data-mode="mix">
       <span class="mode-emoji">🎲</span>
       <span class="mode-title">Míchanice</span>
       <span class="mode-sub">od všeho trochu</span>
     </button>
+  </div>
+
+  <h3 class="modes-h">🌍 Ze života</h3>
+  <div class="modes">
+    <button class="mode" data-mode="word">
+      <span class="mode-emoji">📖</span>
+      <span class="mode-title">Slovní úlohy</span>
+      <span class="mode-sub">Hugo má 8 kuliček…</span>
+    </button>
+    <button class="mode mode-clock" data-mode="clock">
+      <span class="mode-emoji">🕒</span>
+      <span class="mode-title">Hodiny</span>
+      <span class="mode-sub">půl čtvrté, čtvrt na pět, 16:40</span>
+    </button>
+  </div>
+
+  <h3 class="modes-h">⭐ Navíc</h3>
+  <div class="modes">
+    <button class="mode mode-bonus" data-mode="bonus">
+      <span class="mode-emoji">⭐</span>
+      <span class="mode-title">Bonusové příklady</span>
+      <span class="mode-sub">do 500, bez časovače</span>
+    </button>
     <button class="mode mode-games" data-go="games">
       <span class="mode-emoji">🕹️</span>
       <span class="mode-title">Hry s čísly</span>
-      <span class="mode-sub">Desítky, Hodiny, Obchod</span>
+      <span class="mode-sub">Desítky, Obchod, Tržnice</span>
     </button>
   </div>
 </section>
@@ -149,18 +163,6 @@
       <span class="mode-emoji">💯</span><span class="mode-title">Stovky</span>
       <span class="mode-sub">Dvojice, které dají 100 (35 + 65, později 37 + 63). Máš minutu!</span><span class="best" data-best="tiles100"></span>
     </button>
-    <button class="mode" data-play="clock1">
-      <span class="mode-emoji">🕒</span><span class="mode-title">Hodiny</span>
-      <span class="mode-sub">Celé hodiny a půl: tři hodiny, půl čtvrté</span><span class="best" data-best="clock1"></span>
-    </button>
-    <button class="mode" data-play="clock2">
-      <span class="mode-emoji">🕘</span><span class="mode-title">Hodiny se čtvrtěmi</span>
-      <span class="mode-sub">Čtvrt na pět, tři čtvrtě na osm</span><span class="best" data-best="clock2"></span>
-    </button>
-    <button class="mode" data-play="clock3">
-      <span class="mode-emoji">⏰</span><span class="mode-title">Hodiny na minuty</span>
-      <span class="mode-sub">Po pěti minutách a 24 hodin: 7:25, 16:40</span><span class="best" data-best="clock3"></span>
-    </button>
     <button class="mode" data-play="shop20">
       <span class="mode-emoji">🛒</span><span class="mode-title">Obchod</span>
       <span class="mode-sub">Prodáváš za drobné, do 20 Kč</span>
@@ -190,21 +192,6 @@
   <div class="msg" id="tilesMsg"></div>
   <div class="tiles-board" id="tilesBoard"></div>
   <div class="game-end" id="tilesEnd" hidden></div>
-</section>
-
-<section id="clock" class="screen" hidden>
-  <header class="game-head">
-    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
-    <div class="path" id="clockPath"></div>
-    <div class="score" id="clockScore">⭐ 0</div>
-  </header>
-  <main class="task-area">
-    <p class="shop-ask" id="clockAsk">Kolik je hodin?</p>
-    <div class="clock-face" id="clockFace"></div>
-    <div class="clock-opts" id="clockOpts"></div>
-    <div class="msg" id="clockMsg"></div>
-    <div class="game-end" id="clockEnd" hidden></div>
-  </main>
 </section>
 
 <section id="shop" class="screen" hidden>
@@ -322,13 +309,14 @@
   </div>
 </section>
 
-<script src="version.js?v=2026-12-11T19:01"></script>
-<script src="word-problems.js?v=2026-12-11T19:01"></script>
-<script src="problems.js?v=2026-12-11T19:01"></script>
-<script src="cars.js?v=2026-12-11T19:01"></script>
-<script src="shared.js?v=2026-12-11T19:01"></script>
-<script src="app.js?v=2026-12-11T19:01"></script>
-<script src="shop-items.js?v=2026-12-11T19:01"></script>
-<script src="games.js?v=2026-12-11T19:01"></script>
+<script src="version.js?v=2026-12-11T21:44"></script>
+<script src="word-problems.js?v=2026-12-11T21:44"></script>
+<script src="problems.js?v=2026-12-11T21:44"></script>
+<script src="cars.js?v=2026-12-11T21:44"></script>
+<script src="shared.js?v=2026-12-11T21:44"></script>
+<script src="app.js?v=2026-12-11T21:44"></script>
+<script src="shop-items.js?v=2026-12-11T21:44"></script>
+<script src="clock.js?v=2026-12-11T21:44"></script>
+<script src="games.js?v=2026-12-11T21:44"></script>
 </body>
 </html>

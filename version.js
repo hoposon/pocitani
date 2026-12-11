@@ -1,5 +1,5 @@
 /* Verze aplikace. Nastavuje tools/bump-version.py (spustit před commitem). */
-const APP_VERSION = '2026-12-11 19:01';
+const APP_VERSION = '2026-12-11 21:44';
 
 // Zobrazit verzi a hlídat, jestli na webu není novější (pak nabídnout načtení).
 (() => {

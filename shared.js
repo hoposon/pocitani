@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS = {
   hints: true,
   sound: true,
   readAloud: false,   // slovní úlohy: tlačítko 🔊 Přečíst nahlas
+  clockLevel: 3,      // Hodiny: 1 celé a půl, 2 + čtvrtě, 3 + po 5 minutách a 24 hodin
   desitkaMax: 100,
   rozklad: true,
   rozkladAddSub: true,
@@ -124,6 +125,15 @@ const SETTINGS_FORM_HTML = `
     </fieldset>
 
     <fieldset>
+      <legend>Hodiny</legend>
+      <label>Co se objevuje <select name="clockLevel">
+        <option value="1">celé hodiny a půl (tři hodiny, půl čtvrté)</option>
+        <option value="2">+ čtvrtě (čtvrt na pět, tři čtvrtě na osm)</option>
+        <option value="3">+ po pěti minutách a 24 hodin (7:25, 16:40)</option>
+      </select></label>
+    </fieldset>
+
+    <fieldset>
       <legend>Hry s čísly: Obchod</legend>
       <label class="check"><input name="shopCoins" type="checkbox"> Vracet mincemi a bankovkami (jinak napsat číslo)</label>
       <label class="check"><input name="shopUpgrades" type="checkbox"> Za tržbu si kupovat zboží a vybavení obchodu</label>
@@ -166,6 +176,7 @@ function fillSettingsForm(f, s) {
   f.hints.checked = s.hints;
   f.sound.checked = s.sound;
   f.readAloud.checked = s.readAloud;
+  f.clockLevel.value = String(s.clockLevel);
   f.desitkaMax.value = String(s.desitkaMax);
   f.rozklad.checked = s.rozklad;
   f.rozkladAddSub.checked = s.rozkladAddSub;
@@ -214,6 +225,7 @@ function readSettingsForm(f, prev) {
     hints: f.hints.checked,
     sound: f.sound.checked,
     readAloud: f.readAloud.checked,
+    clockLevel: Math.min(3, Math.max(1, parseInt(f.clockLevel.value, 10) || 3)),
     desitkaMax: +f.desitkaMax.value,
     rozklad: f.rozklad.checked,
     rozkladAddSub: f.rozkladAddSub.checked,

@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .mode { background: var(--card); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); text-align: left; display: grid; gap: 2px; }
 .mode:active { transform: translateY(2px); }
-.mode-main { background: linear-gradient(135deg, #ffd166, #ffb703); grid-column: 1 / -1; }
+.mode-main { background: linear-gradient(135deg, #ffd166, #ffb703); }
 .mode-emoji { font-size: 2rem; }
 .mode-title { font-size: 1.4rem; font-weight: 800; }
 .mode-sub { color: var(--muted); font-size: 1rem; }
@@ -244,6 +244,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   #game .task { font-size: clamp(2rem, 10vh, 4.4rem); }
   #game .task.long { font-size: clamp(1.6rem, 7.5vh, 3.4rem); }
   #game .task.longer { font-size: clamp(1.4rem, 6vh, 3rem); }
+  #game.no-keypad .task-area { grid-column: 1 / -1; }
+  #game .clock-opts.faces { grid-template-columns: repeat(4, minmax(0, 190px)); }
   #game .task-help { font-size: clamp(.95rem, 2.6vh, 1.15rem); }
   #game .keypad button { font-size: clamp(1.4rem, 5vh, 2.2rem); padding: clamp(8px, 2.6vh, 20px) 0; }
 }
@@ -448,7 +450,7 @@ body.fx-shake { animation: shake .12s linear 5; }
 .shop-win .btn { margin-top: 8px; font-size: 1.15rem; }
 
 /* Hodiny */
-.clock-face { width: min(300px, 70vw, 38vh); margin: 4px auto 12px; }
+.clock-face { width: min(280px, 64vw, 32vh); margin: 4px auto 12px; }
 .clock-face svg { width: 100%; height: auto; display: block; }
 .clk .rim { fill: #fff; stroke: var(--blue); stroke-width: 6; }
 .clk .tk { stroke: #b9b1a0; stroke-width: 1.5; }
@@ -469,3 +471,10 @@ body.fx-shake { animation: shake .12s linear 5; }
 .clock-opt.face.wrong { background: var(--card); border-color: var(--bad); }
 .clock-target { font-size: 1.6em; color: var(--blue); }
 #clockAsk { font-size: 1.3rem; }
+
+/* úvodní obrazovka: sekce */
+.modes-h { margin: 22px 0 8px; font-size: 1.15rem; color: var(--muted); }
+.mode-clock { background: linear-gradient(135deg, #cdeffd, #a9def9); }
+/* Hodiny v kole: velikost písma nezávislá na .task */
+#game .task.clock-mode { display: block; font-size: 1rem; font-weight: 400; }
+.clock-ask { font-size: 1.3rem; font-weight: 700; margin: 0 0 8px; }
