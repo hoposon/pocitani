@@ -229,14 +229,13 @@
     hideWin();
     const market = key === 'shopmul', big = key === 'shop100' || market, set = S.settings;
     P = {
-      key, big, market, customers: [], idx: 0, step: 0, stars: 0, max: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
+      key, big, market, customers: [], idx: 0, step: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
       coins: set.shopCoins, queue: set.shopQueue, gone: 0, timer: null, patLeft: 0, patMax: 1, lastTick: 0,
       tip: set.shopTip, tipLeft: 0, tipMax: 1, tips: 0,
     };
     for (let i = 0; i < CUSTOMERS + (owns('heli') ? 1 : 0); i++) {
       const c = makeCustomer(big, market);
       P.customers.push(c);
-      P.max += 2 * c.steps.length + (P.coins ? 1 : 0); // + hvězdička za nejmíň mincí
     }
     show('shop');
     $('#shop').classList.toggle('royal', owns('castle'));
@@ -314,7 +313,6 @@
   function renderShop() {
     const c = curC();
     $('#shopPath').innerHTML = P.customers.map((x, i) => `<span class="step${i < P.idx ? (x.served ? ' s2' : ' s0') : i === P.idx ? ' cur' : ''}">${i < P.idx ? (x.served ? '✓' : '😠') : x.who}</span>`).join('');
-    $('#shopScore').textContent = `⭐ ${P.stars}`;
     const signName = owns('castle') ? '🏰 Královský obchod' : owns('mall') ? '🏬 Obchodní dům' : owns('sign') ? '🪧 Obchod' : '';
     const sign = signName ? `<div class="shop-sign">${signName} • ${esc(S.settings.name || 'Hugo')}</div>` : '';
     const decor = decorHtml();
@@ -379,14 +377,10 @@
     const msg = $('#shopMsg');
     const got = coinMode() ? given() : parseInt(P.value, 10);
     if (got === right) {
-      const stars = P.attempt === 1 ? 2 : 1;
-      let bonus = 0;
       const chips = [];
       if (coinMode() && P.given.length === fewestCoins(right, coinSet()).length) {
-        bonus = 1;
         chips.push(owns('robot') ? '🤖 Nejmíň mincí, jak to jde!' : '👌 Nejmíň mincí!');
       }
-      P.stars += stars + bonus;
       const done = P.step + 1 === c.steps.length;
       if (P.tip && P.tipLeft > 0 && done) {
         c.tip = tipKc() * (owns('unicorn') ? 2 : 1);
@@ -407,7 +401,7 @@
       if (c.tip || c.gift) SFX.reward();
       // pochvala po obsloužení zůstane, dokud ji Hugo sám nezavře
       P.busy = true;
-      showWin(pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']), '⭐'.repeat(stars), `${c.who} Děkuju!`, chips);
+      showWin(pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']), `${c.who} Děkuju!`, chips);
     } else if (P.attempt === 1) {
       P.attempt = 2; P.value = '';
       msg.className = 'msg bad';
@@ -434,10 +428,10 @@
   }
 
   // velká pochvala přes obrazovku (nic neposouvá), zmizí s dalším krokem
-  function showWin(title, stars, thanks, chips) {
+  function showWin(title, thanks, chips) {
     let el = $('#shopWin');
     if (!el) { el = document.createElement('div'); el.id = 'shopWin'; el.className = 'shop-win'; $('#shop').appendChild(el); }
-    el.innerHTML = `${thanks ? `<div class="thanks">${thanks}</div>` : ''}<b>${title}</b><div class="stars">${stars}</div>${chips.map(x => `<span class="chip">${x}</span>`).join('')}
+    el.innerHTML = `${thanks ? `<div class="thanks">${thanks}</div>` : ''}<b>${title}</b>${chips.map(x => `<span class="chip">${x}</span>`).join('')}
       <button class="btn btn-primary" type="button" data-win-close>${P.idx + 1 < P.customers.length ? 'Další zákazník ➜' : 'Hotovo ✓'}</button>`;
     el.hidden = false;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -463,7 +457,6 @@
 
   function endShop() {
     stopPatience();
-    const r = setBest(P.key, P.stars);
     if (owns('van')) P.cash += 10;
     if (S.settings.shopUpgrades) { S.shop.cash += P.cash; save(); }
     setTimeout(() => { fire('end'); if (!P.gone) setTimeout(() => fire('perfect'), 1500); }, 600);
@@ -476,10 +469,11 @@
     $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.tips ? `<br>Z toho dýška a dárků: ${P.tips} Kč 🪙` : ''}${owns('van') ? '<br>🚚 Rozvoz: +10 Kč' : ''}${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;
     const extra = S.settings.shopUpgrades
       ? `<p>💰 Tržba jde do pokladny obchodu, teď v ní je <b>${S.shop.cash} Kč</b>.</p><p><button class="btn" type="button" data-go="store">🏬 Vybavit obchod</button></p>` : '';
-    $('#shopEnd').innerHTML = endHtml(P.stars, '⭐', P.key, r, P.max, extra);
+    // v obchodě se nepočítají hvězdičky ani rekord (ceny jsou náhodné), jen tržba
+    $('#shopEnd').innerHTML = `${extra}<div class="row-btns"><button class="btn btn-primary" data-again="${P.key}">Hrát znovu 🔁</button><button class="btn" data-go="games">Jiná hra</button></div>`;
     $('#shopEnd').hidden = false;
     SFX.reward();
-    if (P.stars === P.max) confetti(80);
+    if (!P.gone) confetti(80);
   }
 
   /* ---------------- události ---------------- */

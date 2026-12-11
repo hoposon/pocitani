@@ -63,7 +63,7 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
-    - **vracení mincemi** (1–50 Kč) místo psaní čísla, hvězdička navíc za nejmenší počet mincí,
+    - **vracení mincemi** (1–50 Kč) místo psaní čísla, pochvala za nejmenší počet mincí (obchod nepočítá hvězdičky ani rekord),
     - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje zboží, vybavení, atrakce a vzácní zákazníci
       (47 věcí od 30 do 20 000 Kč, katalog a efekty v [shop-items.js](shop-items.js)). Každá věc něco předvede hned
       po koupi a znovu tlačítkem „▶ Ukázat“; dražší mají i herní účinek (rozvoz +10 Kč, helikoptéra = 6. zákazník,
