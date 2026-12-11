@@ -166,3 +166,8 @@ Pak otevři http://localhost:8765.
 ## Nasazení
 
 GitHub Pages ze složky rootu větve `main` (statické soubory, žádný build).
+
+Před každým commitem spustit `python3 tools/bump-version.py`: zapíše novou verzi do `version.js`
+a přidá `?v=…` ke skriptům a stylu v HTML. Aplikace verzi ukazuje dole v Nastavení (a na stránce
+pro rodiče) a když na webu najde novější, nabídne tlačítko „Je nová verze aplikace – klepni pro načtení“.
+GitHub Pages cachuje soubory až 10 minut, takže upozornění přijde nejpozději do 10 minut po pushi.

@@ -229,6 +229,7 @@
 
   function startShop(key) {
     stopPatience();
+    hideWin();
     const market = key === 'shopmul', big = key === 'shop100' || market, set = S.settings;
     P = {
       key, big, market, customers: [], idx: 0, step: 0, stars: 0, max: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
@@ -378,20 +379,23 @@
     const got = coinMode() ? given() : parseInt(P.value, 10);
     if (got === right) {
       const stars = P.attempt === 1 ? 2 : 1;
-      let bonus = 0, extra = '';
+      let bonus = 0;
+      const chips = [];
       if (coinMode() && P.given.length === fewestCoins(right, coinSet()).length) {
         bonus = 1;
-        extra = owns('robot') ? ' 🤖 Nejmíň mincí, jak to jde!' : ' 👌 Nejmíň mincí!';
+        chips.push(owns('robot') ? '🤖 Nejmíň mincí, jak to jde!' : '👌 Nejmíň mincí!');
       }
       P.stars += stars + bonus;
-      if (P.tip && P.tipLeft > 0 && P.step + 1 === c.steps.length) {
+      const done = P.step + 1 === c.steps.length;
+      if (P.tip && P.tipLeft > 0 && done) {
         c.tip = tipKc();
-        extra += ` Zákazník ti dal dýško ${c.tip} Kč 🪙`;
+        chips.push(`🪙 Dýško ${c.tip} Kč do kasy!`);
       }
-      msg.className = 'msg good';
-      msg.textContent = `${pick(['Výborně!', 'Správně!', 'Paráda!'])} ${'⭐'.repeat(stars)}${extra}`;
-      SFX.ok();
-      next(1400);
+      msg.className = 'msg'; msg.textContent = '';
+      showWin(done ? pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']) : pick(['Správně!', 'Ano!', 'Přesně tak!']),
+        '⭐'.repeat(stars), done ? `${c.who} Děkuju!` : '', chips);
+      if (c.tip) SFX.reward(); else SFX.ok();
+      next(1600 + (done ? 500 : 0) + chips.length * 700);
     } else if (P.attempt === 1) {
       P.attempt = 2; P.value = '';
       msg.className = 'msg bad';
@@ -417,9 +421,20 @@
     }
   }
 
+  // velká pochvala přes obrazovku (nic neposouvá), zmizí s dalším krokem
+  function showWin(title, stars, thanks, chips) {
+    let el = $('#shopWin');
+    if (!el) { el = document.createElement('div'); el.id = 'shopWin'; el.className = 'shop-win'; $('#shop').appendChild(el); }
+    el.innerHTML = `${thanks ? `<div class="thanks">${thanks}</div>` : ''}<b>${title}</b><div class="stars">${stars}</div>${chips.map(x => `<span class="chip">${x}</span>`).join('')}`;
+    el.hidden = false;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+  const hideWin = () => { const el = $('#shopWin'); if (el) el.hidden = true; };
+
   function next(delay, left = false) {
     P.busy = true;
     setTimeout(() => {
+      hideWin();
       if (!P || $('#shop').hidden) return;
       P.busy = false; P.value = ''; P.given = []; P.attempt = 1;
       $('#shopMsg').textContent = ''; $('#shopMsg').className = 'msg';

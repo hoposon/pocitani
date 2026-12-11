@@ -379,3 +379,19 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .store-item small { color: var(--muted); }
 .store-item.have { opacity: .75; }
 .store-item em { color: var(--good); font-style: normal; font-weight: 700; }
+
+/* Obchod: velká pochvala */
+.shop-win { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none;
+  background: var(--card); border-radius: 24px; box-shadow: 0 12px 40px rgba(0,0,0,.18); padding: 18px 28px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 260px; max-width: 90vw; }
+.shop-win.show { animation: win-pop .35s ease-out; }
+.shop-win .thanks { font-size: 1.3rem; font-weight: 700; color: var(--muted); }
+.shop-win b { font-size: 2.2rem; color: var(--good); line-height: 1.1; }
+.shop-win .stars { font-size: 1.8rem; }
+.shop-win .chip { background: #fff3c4; border-radius: 99px; padding: 6px 14px; font-size: 1.2rem; font-weight: 800; }
+@keyframes win-pop { 0% { transform: translate(-50%, -50%) scale(.5); opacity: 0; } 70% { transform: translate(-50%, -50%) scale(1.06); } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+/* verze a upozornění na novou verzi */
+.app-version { color: var(--muted); font-size: .85rem; text-align: center; }
+.update-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; background: var(--blue); color: #fff;
+  border-radius: 99px; padding: 12px 22px; font-weight: 800; font-size: 1.05rem; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
