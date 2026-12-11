@@ -334,8 +334,8 @@
         `${n(c.paid)}${op('−')}${n(c.total)}${op('=')}${box}`;
     } else {
       $('#shopQ').innerHTML = `<p class="shop-ask">Nákup stojí <b>${c.total} Kč</b>. Zákazník platí ${coinHtml(c.paid, 'disabled')} Vrať mu z kasy.</p>
-        <div class="hand">${P.given.length ? P.given.map((v, i) => coinHtml(v, `data-ungive="${i}"`)).join('') : '<span class="hint">klepni na mince dole ⬇️</span>'}</div>
-        <p class="given">Vracíš: <b>${given()} Kč</b></p>`;
+        <div class="hand">${P.given.length ? P.given.map((v, i) => coinHtml(v, `data-ungive="${i}"`)).join('') : '<span class="hint">klepni na mince dole ⬇️<br><small>💡 zkus to co nejmíň mincemi</small></span>'}</div>
+        <p class="given">Vracíš: <b>${given()} Kč</b>${P.given.length ? ` <small>· ${P.given.length} ${plural(P.given.length, ['mince', 'mince', 'mincí'])}</small>` : ''}</p>`;
     }
     $('#shopKeypad').hidden = coinMode();
     $('#shopKeypad').classList.remove('disabled');
@@ -380,7 +380,7 @@
       let bonus = 0, extra = '';
       if (coinMode() && P.given.length === fewestCoins(right, coinSet()).length) {
         bonus = 1;
-        extra = owns('robot') ? ' 🤖 Nejmíň mincí, jak to jde! +⭐' : ' Nejmíň mincí! +⭐';
+        extra = owns('robot') ? ' 🤖 Nejmíň mincí, jak to jde!' : ' 👌 Nejmíň mincí!';
       }
       P.stars += stars + bonus;
       if (P.tip && P.tipLeft > 0 && P.step + 1 === c.steps.length) {
