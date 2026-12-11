@@ -766,8 +766,8 @@ function renderTask() {
   if (t.mode === 'word') {
     const text = storyText(t);
     story.hidden = false;
-    story.innerHTML = `<p>${esc(text)}</p><button class="speak" aria-label="Přečíst nahlas">🔊</button>`;
-    $('.speak', story).onclick = () => speak(text);
+    story.innerHTML = `<p>${esc(text)}</p>${S.settings.readAloud ? '<button class="speak" aria-label="Přečíst nahlas">🔊</button>' : ''}`;
+    if (S.settings.readAloud) $('.speak', story).onclick = () => speak(text);
   } else story.hidden = true;
   $('#task').innerHTML = html;
   $('#task').classList.toggle('long', !!t.rozklad);

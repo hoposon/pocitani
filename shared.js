@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
   timeLimit: 30,
   hints: true,
   sound: true,
+  readAloud: false,   // slovní úlohy: tlačítko 🔊 Přečíst nahlas
   desitkaMax: 100,
   rozklad: true,
   rozkladAddSub: true,
@@ -79,6 +80,7 @@ const SETTINGS_FORM_HTML = `
       <label>Čas na příklad (s, 0 = bez limitu) <input name="timeLimit" type="number" min="0" max="300" step="5"></label>
       <label class="check"><input name="hints" type="checkbox"> Při druhém pokusu ukázat nápovědu</label>
       <label class="check"><input name="sound" type="checkbox"> Zvuky</label>
+      <label class="check"><input name="readAloud" type="checkbox"> Slovní úlohy: tlačítko 🔊 pro přečtení nahlas</label>
     </fieldset>
 
     <fieldset>
@@ -161,6 +163,7 @@ function fillSettingsForm(f, s) {
   f.timeLimit.value = s.timeLimit;
   f.hints.checked = s.hints;
   f.sound.checked = s.sound;
+  f.readAloud.checked = s.readAloud;
   f.desitkaMax.value = String(s.desitkaMax);
   f.rozklad.checked = s.rozklad;
   f.rozkladAddSub.checked = s.rozkladAddSub;
@@ -207,6 +210,7 @@ function readSettingsForm(f, prev) {
     timeLimit: clamp(f.timeLimit.value, 0, 300, 30),
     hints: f.hints.checked,
     sound: f.sound.checked,
+    readAloud: f.readAloud.checked,
     desitkaMax: +f.desitkaMax.value,
     rozklad: f.rozklad.checked,
     rozkladAddSub: f.rozkladAddSub.checked,
