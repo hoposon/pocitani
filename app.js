@@ -702,6 +702,9 @@ function renderHome() {
   renderStreak();
   $('#homeStickers').textContent = Object.keys(S.stickers).length;
   $('#homeVouchers').textContent = S.vouchers.filter(v => !v.used).length;
+  const cars = CARS.filter(c => S.cars[c.id]).length;
+  $('#homeCars').textContent = cars;
+  $('#homeCarsWord').textContent = plural(cars, ['auto', 'auta', 'aut']);
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
   renderKidSwitch();
   renderPairBanner();
@@ -1996,7 +1999,7 @@ function saveSettings(e) {
    ========================================================= */
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
-  if (go) { show(go.dataset.go); return; }
+  if (go) { if (go.dataset.albumTab) albumTab = go.dataset.albumTab; show(go.dataset.go); return; }
   const mode = e.target.closest('[data-mode]');
   if (mode) { startGame(mode.dataset.mode); return; }
   const choice = e.target.closest('#task [data-choice]');
