@@ -6,6 +6,7 @@
    Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
   Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue, shopTip).
   Dýško: při vracení běží časovač; kdo vrátí včas a nepotřeboval ukázat řešení, dostane dýško do kasy.
+   Katalog obchodu a efekty: shop-items.js (SHOP_UPGRADES).
    Používá pomocné funkce a stav z app.js (S, save, show, $, $$, rnd, pick, shuffle, esc, plural, SFX, confetti).
    ========================================================= */
 (function () {
@@ -133,50 +134,39 @@
 
   /* ---------------- Obchod: zboží a vybavení ---------------- */
   const BASE_ITEMS = [['🍎', 'jablko'], ['🍌', 'banán'], ['🧃', 'džus'], ['🥕', 'mrkev'], ['🍞', 'chleba'], ['🥛', 'mléko'], ['🥚', 'vejce'], ['🥖', 'rohlík']];
-  const UPGRADES = [
-    { id: 'sweets', icon: '🍭', name: 'Sladkosti', price: 30, items: [['🍭', 'lízátko'], ['🍫', 'čokoláda'], ['🍬', 'bonbon'], ['🍩', 'kobliha']] },
-    { id: 'flowers', icon: '🌷', name: 'Květiny ve výloze', price: 40 },
-    { id: 'bell', icon: '🔔', name: 'Zvonek u dveří', price: 50, note: 'cinkne, když přijde zákazník' },
-    { id: 'bakery', icon: '🥐', name: 'Pekárna', price: 60, items: [['🥐', 'croissant'], ['🥨', 'preclík'], ['🍪', 'sušenka'], ['🧁', 'dortík']] },
-    { id: 'balloons', icon: '🎈', name: 'Balónky u vchodu', price: 70 },
-    { id: 'veg', icon: '🥦', name: 'Zelenina', price: 80, items: [['🥦', 'brokolice'], ['🍅', 'rajče'], ['🥒', 'okurka'], ['🌽', 'kukuřice'], ['🧅', 'cibule']] },
-    { id: 'ice', icon: '🍦', name: 'Zmrzlinový stánek', price: 100, items: [['🍦', 'zmrzlina'], ['🍧', 'ledová tříšť'], ['🍨', 'pohár']] },
-    { id: 'cat', icon: '🐈', name: 'Kočka na pultu', price: 120 },
-    { id: 'school', icon: '✏️', name: 'Papírnictví', price: 150, items: [['✏️', 'tužka'], ['📓', 'sešit'], ['🖍️', 'pastelka'], ['📏', 'pravítko']] },
-    { id: 'radio', icon: '📻', name: 'Rádio', price: 160 },
-    { id: 'dairy', icon: '🧀', name: 'Mlékárna', price: 180, items: [['🧀', 'sýr'], ['🧈', 'máslo'], ['🥣', 'jogurt']] },
-    { id: 'lights', icon: '✨', name: 'Světýlka', price: 200 },
-    { id: 'toys', icon: '🧸', name: 'Hračkářství', price: 250, items: [['🧸', 'medvídek'], ['🪀', 'jojo'], ['🚗', 'autíčko'], ['🎲', 'kostka'], ['🧩', 'puzzle']] },
-    { id: 'sign', icon: '🪧', name: 'Cedule se jménem obchodu', price: 300 },
-    { id: 'fruit', icon: '🍓', name: 'Exotické ovoce', price: 350, items: [['🍓', 'jahoda'], ['🍍', 'ananas'], ['🥝', 'kiwi'], ['🥭', 'mango'], ['🍉', 'meloun']] },
-    { id: 'sport', icon: '⚽', name: 'Sport', price: 400, items: [['⚽', 'míč'], ['🛹', 'skateboard'], ['🏓', 'pingpong'], ['🪁', 'drak']] },
-    { id: 'dog', icon: '🐕', name: 'Pes hlídač', price: 450 },
-    { id: 'pets', icon: '🐠', name: 'Zverimex', price: 500, items: [['🐠', 'rybička'], ['🦴', 'kost pro psa'], ['🐢', 'želvička'], ['🪺', 'ptačí budka']] },
-    { id: 'robot', icon: '🤖', name: 'Robot pomocník', price: 600, note: 'pochválí tě, když vrátíš nejmíň mincí' },
-    { id: 'aquarium', icon: '🐡', name: 'Akvárium', price: 700 },
-    { id: 'carousel', icon: '🎠', name: 'Kolotoč před obchodem', price: 800 },
-    { id: 'garden', icon: '🌻', name: 'Zahradnictví', price: 900, items: [['🌻', 'slunečnice'], ['🌹', 'růže'], ['🌵', 'kaktus'], ['🪴', 'kytka v květináči']] },
-    { id: 'van', icon: '🚚', name: 'Dodávka na rozvoz', price: 1000 },
-    { id: 'rocket', icon: '🚀', name: 'Raketa na střeše', price: 1200 },
-    { id: 'mall', icon: '🏬', name: 'Obchodní dům', price: 1500, note: 'z obchodu je obchodní dům' },
-  ];
+  const UPGRADES = SHOP_UPGRADES;   // katalog a efekty jsou v shop-items.js
   const owns = id => S.settings.shopUpgrades && S.shop.owned.includes(id);
   function shopItems() {
     const packs = UPGRADES.filter(u => u.items && (!S.settings.shopUpgrades || S.shop.owned.includes(u.id)));
     return BASE_ITEMS.concat(...packs.map(u => u.items));
   }
-  const decorHtml = () => UPGRADES.filter(u => !u.items && !['sign', 'mall'].includes(u.id) && owns(u.id)).map(u => u.icon).join(' ');
+  const decorHtml = () => UPGRADES.filter(u => (u.kind === 'decor' || u.kind === 'show') && !['sign', 'mall', 'castle'].includes(u.id) && owns(u.id))
+    .map(u => `<span class="d d-${u.id}">${u.icon}</span>`).join('');
+  /** Spustí efekty koupených věcí pro danou chvíli hry (start / arrive / served / end / perfect). */
+  function fire(when) {
+    UPGRADES.filter(u => u.on === when && owns(u.id) && Math.random() < (u.chance ?? 1))
+      .forEach((u, i) => setTimeout(u.fx, i * 700));
+  }
+  const KINDS = [['goods', '🛒 Nové zboží'], ['decor', '🪑 Vybavení'], ['show', '🎪 Atrakce'], ['guest', '🌟 Vzácní zákazníci']];
 
   function renderStore(msg = '') {
     $('#storeCashBig').textContent = `${S.shop.cash} Kč`;
     $('#storeMsg').innerHTML = msg;
-    $('#storeList').innerHTML = UPGRADES.map(u => {
-      const have = S.shop.owned.includes(u.id), can = S.shop.cash >= u.price;
-      const what = u.items ? `Nové zboží: ${u.items.map(i => i[0]).join(' ')}` : (u.note || 'Vybavení obchodu');
-      return `<div class="store-item ${have ? 'have' : ''}"><span class="ico">${u.icon}</span>
-        <div><b>${esc(u.name)}</b><small>${what}</small></div>
-        ${have ? '<em>✓ Máš</em>' : `<button class="btn small ${can ? 'btn-primary' : ''}" type="button" data-buy="${u.id}" ${can ? '' : 'disabled'}>${u.price} Kč</button>`}</div>`;
-    }).join('');
+    const nextU = UPGRADES.filter(u => !S.shop.owned.includes(u.id)).sort((x, y) => x.price - y.price)[0];
+    $('#storeList').innerHTML = (nextU && S.shop.cash < nextU.price
+      ? `<p class="store-next">Do další věci (${nextU.icon} ${esc(nextU.name)}) ti chybí <b>${nextU.price - S.shop.cash} Kč</b>.</p>` : '')
+      + KINDS.map(([kind, title]) => {
+        const list = UPGRADES.filter(u => u.kind === kind).sort((x, y) => x.price - y.price);
+        const have = list.filter(u => S.shop.owned.includes(u.id)).length;
+        return `<h3 class="store-h">${title} <small>${have} z ${list.length}</small></h3>` + list.map(u => {
+          const own = S.shop.owned.includes(u.id), can = S.shop.cash >= u.price;
+          const what = u.items ? `${u.items.map(i => i[0]).join(' ')}` : esc(u.note || '');
+          return `<div class="store-item ${own ? 'have' : ''}"><span class="ico">${u.icon}</span>
+            <div><b>${esc(u.name)}</b><small>${what}</small></div>
+            ${own ? `<button class="btn small" type="button" data-demo="${u.id}">▶ Ukázat</button>`
+              : `<button class="btn small ${can ? 'btn-primary' : ''}" type="button" data-buy="${u.id}" ${can ? '' : 'disabled'}>${u.price} Kč</button>`}</div>`;
+        }).join('');
+      }).join('');
   }
   function buy(id) {
     const u = UPGRADES.find(x => x.id === id);
@@ -185,8 +175,13 @@
     S.shop.cash -= u.price;
     S.shop.owned.push(id);
     save();
-    SFX.reward(); confetti(40);
-    renderStore(`Koupeno: ${esc(u.name)} 🎉`);
+    SFX.reward();
+    renderStore(`Koupeno: ${u.icon} ${esc(u.name)} 🎉`);
+    setTimeout(u.fx, 600);   // hned ukázat, co to umí
+  }
+  function demo(id) {
+    const u = UPGRADES.find(x => x.id === id);
+    if (u && S.shop.owned.includes(id)) u.fx();
   }
 
   /* ---------------- Obchod: hra ---------------- */
@@ -224,7 +219,9 @@
     let paid = notes.find(x => x >= total);
     if (paid === total) paid = notes[notes.length - 1];
     const steps = (items[0].qty > 1 ? ['mul'] : []).concat(items.length > 1 ? ['sum'] : [], ['change']);
-    return { who: pick(PEOPLE), items, total, paid, steps, served: true };
+    const guests = UPGRADES.filter(u => u.kind === 'guest' && owns(u.id));
+    const guest = guests.length && Math.random() < 0.2 ? pick(guests) : null;
+    return { who: guest ? guest.who : pick(PEOPLE), guest, items, total, paid, steps, served: true };
   }
 
   function startShop(key) {
@@ -236,13 +233,15 @@
       coins: set.shopCoins, queue: set.shopQueue, gone: 0, timer: null, patLeft: 0, patMax: 1, lastTick: 0,
       tip: set.shopTip, tipLeft: 0, tipMax: 1, tips: 0,
     };
-    for (let i = 0; i < CUSTOMERS; i++) {
+    for (let i = 0; i < CUSTOMERS + (owns('heli') ? 1 : 0); i++) {
       const c = makeCustomer(big, market);
       P.customers.push(c);
       P.max += 2 * c.steps.length + (P.coins ? 1 : 0); // + hvězdička za nejmíň mincí
     }
     show('shop');
+    $('#shop').classList.toggle('royal', owns('castle'));
     $('#shopEnd').hidden = true;
+    fire('start');
     arrive();
   }
 
@@ -254,7 +253,8 @@
   const given = () => P.given.reduce((a, b) => a + b, 0);
 
   function arrive() {
-    if (owns('bell')) SFX.tap();
+    fire('arrive');
+    if (curC().guest) setTimeout(curC().guest.fx, 400);
     if (P.queue) P.patMax = P.patLeft = (P.big ? 40 : 30) * 1000 * curC().steps.length;
     if (P.tip) P.tipMax = P.tipLeft = TIP_SECONDS[P.big ? 'big' : 'small'] * 1000;
     if (P.queue || P.tip) {
@@ -315,7 +315,8 @@
     const c = curC();
     $('#shopPath').innerHTML = P.customers.map((x, i) => `<span class="step${i < P.idx ? (x.served ? ' s2' : ' s0') : i === P.idx ? ' cur' : ''}">${i < P.idx ? (x.served ? '✓' : '😠') : x.who}</span>`).join('');
     $('#shopScore').textContent = `⭐ ${P.stars}`;
-    const sign = owns('sign') || owns('mall') ? `<div class="shop-sign">${owns('mall') ? '🏬 Obchodní dům' : '🪧 Obchod'} • ${esc(S.settings.name || 'Hugo')}</div>` : '';
+    const signName = owns('castle') ? '🏰 Královský obchod' : owns('mall') ? '🏬 Obchodní dům' : owns('sign') ? '🪧 Obchod' : '';
+    const sign = signName ? `<div class="shop-sign">${signName} • ${esc(S.settings.name || 'Hugo')}</div>` : '';
     const decor = decorHtml();
     $('#shopCustomer').innerHTML = `${sign}<span class="who">${c.who}${P.queue ? '<small id="shopMood"></small>' : ''}</span>
       <span class="cash">🏪 V kase: <b>${P.cash} Kč</b>${decor ? `<br><span class="decor">${decor}</span>` : ''}</span>
@@ -388,14 +389,25 @@
       P.stars += stars + bonus;
       const done = P.step + 1 === c.steps.length;
       if (P.tip && P.tipLeft > 0 && done) {
-        c.tip = tipKc();
-        chips.push(`🪙 Dýško ${c.tip} Kč do kasy!`);
+        c.tip = tipKc() * (owns('unicorn') ? 2 : 1);
+        chips.push(`🪙 Dýško ${c.tip} Kč do kasy!${owns('unicorn') ? ' 🦄' : ''}`);
+      }
+      if (done && c.guest) {
+        c.gift = c.guest.gift;
+        chips.push(`${c.who} ti dal ${c.gift} Kč navíc!`);
+      }
+      if (done) fire('served');
+      SFX.ok();
+      if (!done) {   // mezikrok (součin, součet): jen krátce ✓ a hned dál
+        msg.className = 'msg good'; msg.textContent = '✓';
+        next(600);
+        return;
       }
       msg.className = 'msg'; msg.textContent = '';
-      showWin(done ? pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']) : pick(['Správně!', 'Ano!', 'Přesně tak!']),
-        '⭐'.repeat(stars), done ? `${c.who} Děkuju!` : '', chips);
-      if (c.tip) SFX.reward(); else SFX.ok();
-      next(1600 + (done ? 500 : 0) + chips.length * 700);
+      if (c.tip || c.gift) SFX.reward();
+      // pochvala po obsloužení zůstane, dokud ji Hugo sám nezavře
+      P.busy = true;
+      showWin(pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']), '⭐'.repeat(stars), `${c.who} Děkuju!`, chips);
     } else if (P.attempt === 1) {
       P.attempt = 2; P.value = '';
       msg.className = 'msg bad';
@@ -425,11 +437,14 @@
   function showWin(title, stars, thanks, chips) {
     let el = $('#shopWin');
     if (!el) { el = document.createElement('div'); el.id = 'shopWin'; el.className = 'shop-win'; $('#shop').appendChild(el); }
-    el.innerHTML = `${thanks ? `<div class="thanks">${thanks}</div>` : ''}<b>${title}</b><div class="stars">${stars}</div>${chips.map(x => `<span class="chip">${x}</span>`).join('')}`;
+    el.innerHTML = `${thanks ? `<div class="thanks">${thanks}</div>` : ''}<b>${title}</b><div class="stars">${stars}</div>${chips.map(x => `<span class="chip">${x}</span>`).join('')}
+      <button class="btn btn-primary" type="button" data-win-close>${P.idx + 1 < P.customers.length ? 'Další zákazník ➜' : 'Hotovo ✓'}</button>`;
     el.hidden = false;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
   const hideWin = () => { const el = $('#shopWin'); if (el) el.hidden = true; };
+  const winOpen = () => { const el = $('#shopWin'); return el && !el.hidden && !$('#shop').hidden; };
+  function closeWin() { if (!winOpen()) return; hideWin(); next(0); }
 
   function next(delay, left = false) {
     P.busy = true;
@@ -439,7 +454,7 @@
       P.busy = false; P.value = ''; P.given = []; P.attempt = 1;
       $('#shopMsg').textContent = ''; $('#shopMsg').className = 'msg';
       if (!left && P.step + 1 < curC().steps.length) { P.step++; renderShop(); return; }
-      if (curC().served) { P.cash += curC().total + (curC().tip || 0); P.tips += curC().tip || 0; }
+      if (curC().served) { const c = curC(); P.cash += c.total + (c.tip || 0) + (c.gift || 0); P.tips += (c.tip || 0) + (c.gift || 0); }
       P.idx++; P.step = 0;
       if (P.idx < P.customers.length) { arrive(); return; }
       endShop();
@@ -449,14 +464,16 @@
   function endShop() {
     stopPatience();
     const r = setBest(P.key, P.stars);
+    if (owns('van')) P.cash += 10;
     if (S.settings.shopUpgrades) { S.shop.cash += P.cash; save(); }
+    setTimeout(() => { fire('end'); if (!P.gone) setTimeout(() => fire('perfect'), 1500); }, 600);
     $('#shopKeypad').hidden = false;
     $('#shopKeypad').classList.add('disabled');
     $('#shopCoins').hidden = true;
     $('#shopPatience').hidden = true;
     $('#shopQ').innerHTML = '';
     $('#shopItems').innerHTML = '';
-    $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.tips ? `<br>Z toho dýška: ${P.tips} Kč 🪙` : ''}${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;
+    $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.tips ? `<br>Z toho dýška a dárků: ${P.tips} Kč 🪙` : ''}${owns('van') ? '<br>🚚 Rozvoz: +10 Kč' : ''}${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;
     const extra = S.settings.shopUpgrades
       ? `<p>💰 Tržba jde do pokladny obchodu, teď v ní je <b>${S.shop.cash} Kč</b>.</p><p><button class="btn" type="button" data-go="store">🏬 Vybavit obchod</button></p>` : '';
     $('#shopEnd').innerHTML = endHtml(P.stars, '⭐', P.key, r, P.max, extra);
@@ -477,6 +494,7 @@
     if (t) { tapTile(+t.dataset.tile); return; }
     const k = e.target.closest('#shopKeypad [data-k]');
     if (k) { shopKey(k.dataset.k); return; }
+    if (e.target.closest('[data-win-close]')) { closeWin(); return; }
     if (P && !P.busy && !$('#shop').hidden) {
       const give = e.target.closest('[data-give]');
       if (give) { if (P.given.length < 15) { P.given.push(+give.dataset.give); P.given.sort((a, b) => b - a); SFX.tap(); } renderShop(); return; }
@@ -487,9 +505,12 @@
     }
     const b = e.target.closest('[data-buy]');
     if (b) buy(b.dataset.buy);
+    const d = e.target.closest('[data-demo]');
+    if (d) demo(d.dataset.demo);
   });
   document.addEventListener('keydown', e => {
     if ($('#shop').hidden || e.target.matches('input, textarea, select')) return;
+    if (winOpen()) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWin(); } return; }
     if (/^\d$/.test(e.key)) shopKey(e.key);
     else if (e.key === 'Backspace') shopKey('back');
     else if (e.key === 'Enter') { e.preventDefault(); shopKey('ok'); }
