@@ -362,6 +362,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .patience { height: 10px; background: #eadfc4; border-radius: 99px; overflow: hidden; max-width: 420px; margin: 0 auto 8px; }
 .patience > div { height: 100%; background: var(--good); transition: width .1s linear; }
 .patience.warn > div { background: var(--bad); }
+.tip { display: flex; align-items: center; gap: 10px; max-width: 420px; margin: 0 auto 8px; font-weight: 700; }
+.tip > span { white-space: nowrap; }
+.tip .patience { flex: 1; margin: 0; }
+.tip .patience > div { background: var(--gold, #f0b429); }
+.tip.gone { opacity: .45; }
 .shop-customer .who small { font-size: 1.6rem; margin-left: 4px; }
 .shop-customer .decor { font-size: 1.5rem; letter-spacing: 4px; }
 .shop-customer { flex-wrap: wrap; }

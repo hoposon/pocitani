@@ -4,7 +4,8 @@
    Obchod: spočítej nákup a vrať zákazníkovi (mincemi), vydělané peníze jdou do pokladny obchodu
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
    Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
-  Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue).
+  Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue, shopTip).
+  Dýško: na každého zákazníka běží časovač; kdo ho obslouží včas a bez ukázaného řešení, dostane dýško do kasy.
    Používá pomocné funkce a stav z app.js (S, save, show, $, $$, rnd, pick, shuffle, esc, plural, SFX, confetti).
    ========================================================= */
 (function () {
@@ -42,21 +43,26 @@
     do { v = T.score < 5 ? 5 * rnd(1, 19) : rnd(1, 99); } while (v % 10 === 0);
     return v;
   }
-  // polovina nových čísel doplňuje některé už na desce, ať je dvojic víc; stejné číslo nejvýš dvakrát
-  function newTile() {
-    const live = T.cells.filter(x => x != null);
-    for (let k = 0; k < 20; k++) {
+  // polovina nových čísel doplňuje některé už na desce, ať je dvojic víc; stejné číslo nejvýš dvakrát.
+  // skip = políčka, která se právě doplňují: jejich čísla se nedoplňují (jinak by nová dvojice vznikla
+  // pořád na stejném místě), was = číslo, které tu bylo před chvílí (nemá se hned vrátit)
+  function newTile(skip = [], was = null) {
+    const all = T.cells.filter(x => x != null);
+    const live = T.cells.filter((x, i) => x != null && !skip.includes(i));
+    for (let k = 0; k < 30; k++) {
       const v = live.length && Math.random() < 0.5 ? T.target - pick(live) : tileValue();
-      if (live.filter(x => x === v).length < 2 && (T.target === 10 || v % 10)) return v;
+      const pairsFresh = skip.some(i => T.cells[i] != null && T.cells[i] + v === T.target);
+      if (v !== was && !pairsFresh && all.filter(x => x === v).length < 2 && (T.target === 10 || v % 10)) return v;
     }
     return tileValue();
   }
 
-  function ensurePair() {
+  // když na desce není žádná dvojice, jedno číslo se přepíše; ne na právě doplněných místech (fresh)
+  function ensurePair(fresh = []) {
     const v = T.cells;
     for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) if (v[i] + v[j] === T.target) return;
     const i = rnd(0, v.length - 1);
-    let j; do { j = rnd(0, v.length - 1); } while (j === i);
+    let j; do { j = rnd(0, v.length - 1); } while (j === i || (fresh.includes(i) && fresh.includes(j)));
     v[j] = T.target - v[i];
   }
 
@@ -100,9 +106,10 @@
     if (T.cells[a] + T.cells[b] === T.target) {
       T.score++;
       $('#tilesMsg').innerHTML = `<span class="good">${T.cells[a]} + ${T.cells[b]} = ${T.target} ✓</span>`;
+      const was = [T.cells[a], T.cells[b]];
       T.cells[a] = null; T.cells[b] = null;
-      T.cells[a] = newTile(); T.cells[b] = newTile();
-      ensurePair();
+      T.cells[a] = newTile([a, b], was[0]); T.cells[b] = newTile([a, b], was[1]);
+      ensurePair([a, b]);
       SFX.ok();
       renderTiles([a, b]);
     } else {
@@ -186,6 +193,8 @@
   const PEOPLE = ['👧', '👦', '👩', '👨', '👵', '👴', '🧑', '👱'];
   const CUSTOMERS = 5;
   const COINS = { small: [1, 2, 5, 10], big: [1, 2, 5, 10, 20, 50] };
+  const TIP_SECONDS = { small: 12, big: 18 };   // na jeden krok (součin / součet / vrácení)
+  const TIP_KC = { small: 2, big: 5 };
   let P = null;
 
   // nejmenší počet mincí (u českých mincí stačí brát vždy největší, která se vejde)
@@ -224,6 +233,7 @@
     P = {
       key, big, market, customers: [], idx: 0, step: 0, stars: 0, max: 0, value: '', given: [], attempt: 1, cash: 0, busy: false,
       coins: set.shopCoins, queue: set.shopQueue, gone: 0, timer: null, patLeft: 0, patMax: 1, lastTick: 0,
+      tip: set.shopTip, tipLeft: 0, tipMax: 1, tips: 0,
     };
     for (let i = 0; i < CUSTOMERS; i++) {
       const c = makeCustomer(big, market);
@@ -244,8 +254,9 @@
 
   function arrive() {
     if (owns('bell')) SFX.tap();
-    if (P.queue) {
-      P.patMax = P.patLeft = (P.big ? 40 : 30) * 1000 * curC().steps.length;
+    if (P.queue) P.patMax = P.patLeft = (P.big ? 40 : 30) * 1000 * curC().steps.length;
+    if (P.tip) P.tipMax = P.tipLeft = TIP_SECONDS[P.big ? 'big' : 'small'] * 1000 * curC().steps.length;
+    if (P.queue || P.tip) {
       P.lastTick = performance.now();
       if (!P.timer) P.timer = setInterval(tickPatience, 100);
     }
@@ -258,6 +269,9 @@
     const t = performance.now(), dt = t - P.lastTick;
     P.lastTick = t;
     if (P.busy || P.idx >= P.customers.length) return;
+    P.tipLeft -= dt;
+    renderTip();
+    if (!P.queue) return;
     P.patLeft -= dt;
     renderPatience();
     if (P.patLeft <= 0) {
@@ -278,6 +292,17 @@
     el.classList.toggle('warn', r < 0.3);
     const mood = $('#shopMood');
     if (mood) mood.textContent = r > 0.6 ? '🙂' : r > 0.3 ? '😐' : '😠';
+  }
+
+  const tipKc = () => TIP_KC[P.big ? 'big' : 'small'];
+  function renderTip() {
+    const el = $('#shopTip');
+    el.hidden = !P.tip;
+    if (!P.tip) return;
+    const r = Math.max(0, P.tipLeft / P.tipMax);
+    el.classList.toggle('gone', r <= 0);
+    el.firstElementChild.textContent = r > 0 ? `⏱️ Dýško ${tipKc()} Kč` : '⏱️ Bez dýška';
+    el.lastElementChild.firstElementChild.style.width = `${r * 100}%`;
   }
 
   function coinHtml(v, attrs = '') {
@@ -321,6 +346,7 @@
         <button class="btn btn-primary" type="button" data-coins-ok>Hotovo ✓</button></div>`;
     }
     renderPatience();
+    renderTip();
   }
 
   /** Vrácení doplňováním: 37 → 40 → 50, tedy 3 + 10 = 13. */
@@ -357,6 +383,10 @@
         extra = owns('robot') ? ' 🤖 Nejmíň mincí, jak to jde! +⭐' : ' Nejmíň mincí! +⭐';
       }
       P.stars += stars + bonus;
+      if (P.tip && P.tipLeft > 0 && P.step + 1 === c.steps.length) {
+        c.tip = tipKc();
+        extra += ` Zákazník ti dal dýško ${c.tip} Kč 🪙`;
+      }
       msg.className = 'msg good';
       msg.textContent = `${pick(['Výborně!', 'Správně!', 'Paráda!'])} ${'⭐'.repeat(stars)}${extra}`;
       SFX.ok();
@@ -370,6 +400,8 @@
       SFX.wrong();
       renderShop();
     } else {
+      P.tipLeft = 0;
+      if (P.tip) renderTip();
       msg.className = 'msg bad';
       const x = c.items[0];
       msg.innerHTML = curStep() === 'mul'
@@ -391,7 +423,7 @@
       P.busy = false; P.value = ''; P.given = []; P.attempt = 1;
       $('#shopMsg').textContent = ''; $('#shopMsg').className = 'msg';
       if (!left && P.step + 1 < curC().steps.length) { P.step++; renderShop(); return; }
-      if (curC().served) P.cash += curC().total;
+      if (curC().served) { P.cash += curC().total + (curC().tip || 0); P.tips += curC().tip || 0; }
       P.idx++; P.step = 0;
       if (P.idx < P.customers.length) { arrive(); return; }
       endShop();
@@ -406,9 +438,10 @@
     $('#shopKeypad').classList.add('disabled');
     $('#shopCoins').hidden = true;
     $('#shopPatience').hidden = true;
+    $('#shopTip').hidden = true;
     $('#shopQ').innerHTML = '';
     $('#shopItems').innerHTML = '';
-    $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;
+    $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.tips ? `<br>Z toho dýška: ${P.tips} Kč 🪙` : ''}${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;
     const extra = S.settings.shopUpgrades
       ? `<p>💰 Tržba jde do pokladny obchodu, teď v ní je <b>${S.shop.cash} Kč</b>.</p><p><button class="btn" type="button" data-go="store">🏬 Vybavit obchod</button></p>` : '';
     $('#shopEnd').innerHTML = endHtml(P.stars, '⭐', P.key, r, P.max, extra);
