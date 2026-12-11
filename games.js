@@ -5,7 +5,7 @@
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
    Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
   Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue, shopTip).
-  Dýško: na každého zákazníka běží časovač; kdo ho obslouží včas a bez ukázaného řešení, dostane dýško do kasy.
+  Dýško: při vracení běží časovač; kdo vrátí včas a nepotřeboval ukázat řešení, dostane dýško do kasy.
    Používá pomocné funkce a stav z app.js (S, save, show, $, $$, rnd, pick, shuffle, esc, plural, SFX, confetti).
    ========================================================= */
 (function () {
@@ -193,7 +193,7 @@
   const PEOPLE = ['👧', '👦', '👩', '👨', '👵', '👴', '🧑', '👱'];
   const CUSTOMERS = 5;
   const COINS = { small: [1, 2, 5, 10], big: [1, 2, 5, 10, 20, 50] };
-  const TIP_SECONDS = { small: 12, big: 18 };   // na jeden krok (součin / součet / vrácení)
+  const TIP_SECONDS = { small: 15, big: 20 };   // časovač běží jen při vracení
   const TIP_KC = { small: 2, big: 5 };
   let P = null;
 
@@ -255,7 +255,7 @@
   function arrive() {
     if (owns('bell')) SFX.tap();
     if (P.queue) P.patMax = P.patLeft = (P.big ? 40 : 30) * 1000 * curC().steps.length;
-    if (P.tip) P.tipMax = P.tipLeft = TIP_SECONDS[P.big ? 'big' : 'small'] * 1000 * curC().steps.length;
+    if (P.tip) P.tipMax = P.tipLeft = TIP_SECONDS[P.big ? 'big' : 'small'] * 1000;
     if (P.queue || P.tip) {
       P.lastTick = performance.now();
       if (!P.timer) P.timer = setInterval(tickPatience, 100);
@@ -269,8 +269,7 @@
     const t = performance.now(), dt = t - P.lastTick;
     P.lastTick = t;
     if (P.busy || P.idx >= P.customers.length) return;
-    P.tipLeft -= dt;
-    renderTip();
+    if (curStep() === 'change') { P.tipLeft -= dt; renderTip(); }
     if (!P.queue) return;
     P.patLeft -= dt;
     renderPatience();
@@ -297,7 +296,8 @@
   const tipKc = () => TIP_KC[P.big ? 'big' : 'small'];
   function renderTip() {
     const el = $('#shopTip');
-    el.hidden = !P.tip;
+    if (!el) return;
+    el.style.visibility = P.tip && curStep() === 'change' ? 'visible' : 'hidden';
     if (!P.tip) return;
     const r = Math.max(0, P.tipLeft / P.tipMax);
     el.classList.toggle('gone', r <= 0);
@@ -317,7 +317,8 @@
     const sign = owns('sign') || owns('mall') ? `<div class="shop-sign">${owns('mall') ? '🏬 Obchodní dům' : '🪧 Obchod'} • ${esc(S.settings.name || 'Hugo')}</div>` : '';
     const decor = decorHtml();
     $('#shopCustomer').innerHTML = `${sign}<span class="who">${c.who}${P.queue ? '<small id="shopMood"></small>' : ''}</span>
-      <span class="cash">🏪 V kase: <b>${P.cash} Kč</b>${decor ? `<br><span class="decor">${decor}</span>` : ''}</span>`;
+      <span class="cash">🏪 V kase: <b>${P.cash} Kč</b>${decor ? `<br><span class="decor">${decor}</span>` : ''}</span>
+      ${P.tip ? '<span class="tip" id="shopTip"><span></span><span class="patience"><span></span></span></span>' : ''}`;
     const mulOpen = curStep() === 'mul';
     $('#shopItems').innerHTML = c.items.map((x, i) => x.qty > 1
       ? `<div class="item multi"><span class="many">${`<i>${x.e}</i>`.repeat(x.qty)}</span><small>${x.qty} × ${esc(x.name)}</small><b>${x.qty} × ${x.unit} Kč${i === 0 && !mulOpen ? ` = ${x.price} Kč` : ''}</b></div>`
@@ -438,7 +439,6 @@
     $('#shopKeypad').classList.add('disabled');
     $('#shopCoins').hidden = true;
     $('#shopPatience').hidden = true;
-    $('#shopTip').hidden = true;
     $('#shopQ').innerHTML = '';
     $('#shopItems').innerHTML = '';
     $('#shopCustomer').innerHTML = `<span class="who">🏪</span><span class="cash">Prodal jsi za <b>${P.cash} Kč</b>!${P.tips ? `<br>Z toho dýška: ${P.tips} Kč 🪙` : ''}${P.gone ? `<br>Odešlo bez nákupu: ${P.gone}` : ''}</span>`;

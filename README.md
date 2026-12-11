@@ -66,7 +66,7 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     - **vracení mincemi** (1–50 Kč) místo psaní čísla, hvězdička navíc za nejmenší počet mincí,
     - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje nové zboží a vybavení (zvonek, kočka, cedule… až po obchodní dům za 1500 Kč),
     - **trpělivost zákazníků**: ubývá jim čas, kdo se nedočká, odejde bez nákupu (výchozí vypnuto).
-    - **dýško**: na každého zákazníka běží časovač (12 s na krok, ve Velkém obchodě a Tržnici 18 s); kdo stihne
+    - **dýško**: při vracení běží časovač (15 s, ve Velkém obchodě a Tržnici 20 s); kdo stihne
       a nepotřebuje ukázat řešení, dostane do kasy 2 Kč (5 Kč).
 
 ## Slovní úlohy
