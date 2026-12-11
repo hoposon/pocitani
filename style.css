@@ -478,3 +478,14 @@ body.fx-shake { animation: shake .12s linear 5; }
 /* Hodiny v kole: velikost písma nezávislá na .task */
 #game .task.clock-mode { display: block; font-size: 1rem; font-weight: 400; }
 .clock-ask { font-size: 1.3rem; font-weight: 700; margin: 0 0 8px; }
+
+/* garáž: auto přes celou obrazovku */
+.car-zoomable { cursor: zoom-in; }
+.car-zoom { position: fixed; inset: 0; z-index: 60; background: rgba(20, 16, 8, .88); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 16px; animation: car-zoom-in .2s ease-out; cursor: zoom-out; }
+@keyframes car-zoom-in { from { opacity: 0; transform: scale(.9); } }
+.car-zoom .car-card { width: min(96vw, calc((100vh - 180px) * 1.5)); max-width: none; margin: 0; }
+.car-zoom .car-info b { font-size: 1.6rem; }
+.car-zoom .car-stats { font-size: 1.1rem; }
+.car-zoom .credit, .car-zoom .credit a { color: #ddd; }
+.car-zoom-x { position: absolute; top: 12px; right: 12px; z-index: 1; }

@@ -1903,7 +1903,7 @@ function renderAlbum() {
     body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
       ['common', 'rare', 'legend'].map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
         CARS.filter(c => c.tier === t).map(c => S.cars[c.id]
-          ? `<figure>${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
+          ? `<figure class="car-zoomable" data-car="${c.id}">${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
           : `<figure><div class="car-card locked ${t}"><div class="car-photo">❓</div><div class="car-info"><b>???</b>` +
             `<span class="tier-badge">${TIER[t].icon} ${TIER[t].label}</span></div></div></figure>`).join('') + '</div>').join('') +
       (old.length ? `<h3>Starší obrázky</h3><div class="scene-grid">${old.map(sc =>
@@ -1997,7 +1997,21 @@ function saveSettings(e) {
 /* =========================================================
    UDÁLOSTI
    ========================================================= */
+/** Auto z garáže přes celou obrazovku; zavře se klepnutím kamkoli (kromě odkazu na autora fotky). */
+function openCar(id) {
+  const c = CARS.find(x => x.id === id);
+  if (!c || !S.cars[c.id]) return;
+  const el = document.createElement('div');
+  el.className = 'car-zoom';
+  el.innerHTML = `<button class="icon-btn car-zoom-x" type="button" aria-label="Zavřít">✖</button>${carCard(c)}<p class="credit">${carCredit(c)}</p>`;
+  el.addEventListener('click', e => { if (!e.target.closest('a')) el.remove(); });
+  document.body.appendChild(el);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.car-zoom').forEach(x => x.remove()); });
+
 document.addEventListener('click', e => {
+  const car = e.target.closest('[data-car]');
+  if (car && !e.target.closest('a')) { openCar(car.dataset.car); return; }
   const go = e.target.closest('[data-go]');
   if (go) { if (go.dataset.albumTab) albumTab = go.dataset.albumTab; show(go.dataset.go); return; }
   const mode = e.target.closest('[data-mode]');
