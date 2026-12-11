@@ -1135,7 +1135,8 @@ function openReward(guessed) {
 function chooseRewardType() {
   const rw = S.settings.rewards;
   const opts = [];
-  for (const k of Object.keys(BANKS)) if (rw[k] && S.settings[BANKS[k].max] > 0) opts.push([k, 1]);
+  // čas jen dokud není vybraný denní strop; pak padají jiné odměny
+  for (const k of Object.keys(BANKS)) if (rw[k] && S.settings[BANKS[k].max] > 0 && (!BANKS[k].time || timeLeftToday() > 0)) opts.push([k, 1]);
   if (rw.sticker) opts.push(['sticker', 1.3]);
   if (rw.picture) opts.push(['picture', 1]);
   if (rw.puzzle) opts.push(['puzzle', 1]);
@@ -1173,12 +1174,15 @@ function revealReward(got, max) {
   if (BANKS[type]) {
     const b = BANKS[type];
     const mx = S.settings[b.max];
-    const earned = Math.round(mx * r / b.step) * b.step;
+    const full = Math.round(mx * r / b.step) * b.step;
+    const earned = b.time ? takeTime(full) : full;
+    const capped = earned < full;
     G.rewardLog = `${b.icon} ${b.short(earned)}${b.what} (max ${b.short(mx)})`;
     S[type] += earned; S[type + 'Total'] += earned;
     html = `<div class="big-reward coin-pop">${b.icon}</div>
       <h3>${earned > 0 ? `Vyhrál jsi <b>${b.fmt(earned)}${b.what}</b>!` : 'Tentokrát nic 😕'}</h3>
-      <p>${b.where} <b>${b.fmt(S[type])}</b>.${type === 'money' ? '' : ' Řekni tátovi nebo mámě, až je budeš chtít vybrat.'}</p>`;
+      <p>${b.where} <b>${b.fmt(S[type])}</b>.${type === 'money' ? '' : ' Řekni tátovi nebo mámě, až je budeš chtít vybrat.'}</p>
+      ${capped ? '<p class="note">⏳ Dnešní čas na YouTube a hraní je vybraný. Zítra zase!</p>' : ''}`;
     if (!perfect) {
       html += `<div class="compare">
         <div class="cmp-got"><small>Máš</small><b>${b.fmt(earned)}</b></div>
@@ -1268,7 +1272,7 @@ function offerBonus() {
   const box = $('#bonusOffer');
   box.hidden = true;
   if (!S.settings.bonus || G.mode === 'bonus' || Math.random() * 100 >= S.settings.bonusChance) return;
-  const types = Object.keys(BANKS).filter(k => S.settings.rewards[k] && bonusAmount(k) > 0);
+  const types = Object.keys(BANKS).filter(k => S.settings.rewards[k] && bonusAmount(k) > 0 && (!BANKS[k].time || timeLeftToday() >= bonusAmount(k)));
   if (!types.length) return;
   const type = pick(types), amount = bonusAmount(type), b = BANKS[type];
   box.innerHTML = `<b>⭐ Bonusový příklad!</b><span>Je těžší, ale nemá časovač. Když ho spočítáš, dostaneš navíc <b>${b.fmt(amount)}${b.what}</b>.</span>` +
@@ -1292,7 +1296,7 @@ function finishBonus() {
   stopTimer();
   const { type, amount } = G.single, b = BANKS[type];
   const ok = G.results.length && G.results[0].score > 0;
-  if (ok) { S[type] += amount; S[type + 'Total'] += amount; }
+  if (ok) { const got = b.time ? takeTime(amount) : amount; S[type] += got; S[type + 'Total'] += got; }
   G.rewardLog = ok ? `⭐ bonus ${b.short(amount)}${b.what}` : '⭐ bonus nevyšel';
   save();
   show('reward');
@@ -1459,6 +1463,14 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}
 function today() {
   const k = dayKey();
   return S.days[k] || (S.days[k] = { rounds: 0, tasks: 0, first: 0, ms: 0, timed: 0, stars: 0 });
+}
+/** Kolik vteřin YouTube + hraní ještě dnes jde vyhrát (denní strop z nastavení). */
+const timeLeftToday = () => (S.settings.dailyTimeSec > 0 ? Math.max(0, S.settings.dailyTimeSec - (today().timeSec || 0)) : Infinity);
+/** Připíše čas na dnešní účet, vrátí kolik se opravdu vešlo pod strop. */
+function takeTime(sec) {
+  const got = Math.min(sec, timeLeftToday());
+  today().timeSec = (today().timeSec || 0) + got;
+  return got;
 }
 function streak() {
   const d = new Date();

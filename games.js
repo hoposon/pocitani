@@ -1,6 +1,7 @@
 /* =========================================================
    HRY S ČÍSLY (bez odměn, jen pro radost a rekordy)
    Desítky / Stovky: najdi dvojice, které dají 10 (nebo 100), za minutu co nejvíc.
+   Hodiny: 10 ciferníků, vybrat správný čas ze čtyř (česky slovy, nebo digitálně po 5 minutách).
    Obchod: spočítej nákup a vrať zákazníkovi (mincemi), vydělané peníze jdou do pokladny obchodu
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
    Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
@@ -476,14 +477,137 @@
     if (!P.gone) confetti(80);
   }
 
+  /* ---------------- Hodiny ---------------- */
+  // clock1: celé a půl, clock2: + čtvrt a tři čtvrtě (česky slovy), clock3: po 5 minutách (digitálně)
+  const CLOCK_N = 10;
+  const NOM = ['dvanáct', 'jedna', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
+  const ACC = ['dvanáct', 'jednu', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
+  const ORD = ['dvanácté', 'první', 'druhé', 'třetí', 'čtvrté', 'páté', 'šesté', 'sedmé', 'osmé', 'deváté', 'desáté', 'jedenácté', 'dvanácté'];
+  let C = null;
+  const h12 = h => ((h - 1 + 120) % 12) + 1;
+  /** Čas česky slovy (h 1–12, m 0/15/30/45). */
+  function clockWords(h, m) {
+    const nx = h12(h + 1);
+    if (m === 0) return h === 1 ? 'jedna hodina' : `${NOM[h]} ${h <= 4 ? 'hodiny' : 'hodin'}`;
+    if (m === 15) return `čtvrt na ${ACC[nx]}`;
+    if (m === 30) return `půl ${ORD[nx]}`;
+    return `tři čtvrtě na ${ACC[nx]}`;
+  }
+  const digital = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
+  const clockLabel = (lvl, h, m) => (lvl === 3 ? digital(h, m) : clockWords(h, m));
+
+  function clockSvg(h, m) {
+    const ha = ((h % 12) + m / 60) * 30, ma = m * 6;
+    let marks = '';
+    for (let i = 0; i < 60; i++) {
+      const big = i % 5 === 0, a = i * 6 * Math.PI / 180, r1 = big ? 80 : 85;
+      marks += `<line x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + 90 * Math.sin(a)}" y2="${100 - 90 * Math.cos(a)}" class="${big ? 'tk big' : 'tk'}"/>`;
+    }
+    let nums = '';
+    for (let i = 1; i <= 12; i++) {
+      const a = i * 30 * Math.PI / 180;
+      nums += `<text x="${100 + 67 * Math.sin(a)}" y="${100 - 67 * Math.cos(a)}">${i}</text>`;
+    }
+    return `<svg viewBox="0 0 200 200" role="img" aria-label="hodiny"><circle cx="100" cy="100" r="95" class="rim"/>${marks}${nums}
+      <line x1="100" y1="100" x2="100" y2="52" class="hand-h" transform="rotate(${ha} 100 100)"/>
+      <line x1="100" y1="100" x2="100" y2="24" class="hand-m" transform="rotate(${ma} 100 100)"/>
+      <circle cx="100" cy="100" r="6" class="pin"/></svg>`;
+  }
+
+  function makeClock(lvl) {
+    const h = rnd(1, 12);
+    const ms = lvl === 1 ? [0, 30] : lvl === 2 ? [0, 15, 30, 45] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+    const m = pick(ms);
+    // typické záměny: o hodinu vedle (půl třetí × půl čtvrté), prohozené ručičky, jiné minuty
+    const cand = [[h12(h + 1), m], [h12(h - 1), m], [h, pick(ms.filter(x => x !== m))], [h12(h + 1), pick(ms.filter(x => x !== m))]];
+    if (lvl === 3 && m % 5 === 0 && m / 5 !== h % 12) cand.push([m / 5 || 12, (h % 12) * 5]); // prohozené ručičky
+    const right = clockLabel(lvl, h, m);
+    const opts = [right];
+    for (const [ch, cm] of shuffle(cand)) {
+      const l = clockLabel(lvl, ch, cm);
+      if (!opts.includes(l)) opts.push(l);
+      if (opts.length === 4) break;
+    }
+    while (opts.length < 4) { const l = clockLabel(lvl, rnd(1, 12), pick(ms)); if (!opts.includes(l)) opts.push(l); }
+    return { h, m, right, opts: shuffle(opts) };
+  }
+
+  /** Vysvětlení, proč je to tenhle čas. */
+  function clockWhy(lvl, h, m) {
+    const nx = h12(h + 1);
+    const minute = m === 0 ? 'velká ručička ukazuje nahoru na 12' : m === 30 ? 'velká ručička ukazuje dolů na 6'
+      : m === 15 ? 'velká ručička ukazuje na 3' : m === 45 ? 'velká ručička ukazuje na 9' : `velká ručička je na ${m / 5}, to je ${m} minut`;
+    const hour = m === 0 ? `malá ručička na ${h}` : `malá ručička je mezi ${h} a ${nx}`;
+    const tail = lvl === 3 ? `Je ${digital(h, m)}.` : m === 0 ? `Je ${clockWords(h, m)}.`
+      : `Je ${clockWords(h, m)}${m === 30 ? `, to je ${h}:30 (půl cesty k ${nx})` : `, to je ${digital(h, m)}`}.`;
+    return `${minute[0].toUpperCase()}${minute.slice(1)}, ${hour}. ${tail}`;
+  }
+
+  function startClock(key) {
+    const lvl = +key.slice(-1);
+    C = { key, lvl, items: [], idx: 0, score: 0, busy: false };
+    for (let i = 0; i < CLOCK_N; i++) C.items.push(makeClock(lvl));
+    show('clock');
+    $('#clockEnd').hidden = true;
+    renderClock();
+  }
+  function renderClock() {
+    const it = C.items[C.idx];
+    $('#clockPath').innerHTML = C.items.map((x, i) => `<span class="step${i < C.idx ? (x.ok ? ' s2' : ' s0') : i === C.idx ? ' cur' : ''}">${i < C.idx ? (x.ok ? '✓' : '✗') : i + 1}</span>`).join('');
+    $('#clockScore').textContent = `⭐ ${C.score}`;
+    $('#clockAsk').hidden = false;
+    $('#clockFace').innerHTML = clockSvg(it.h, it.m);
+    $('#clockOpts').innerHTML = it.opts.map(o => `<button class="btn clock-opt" type="button" data-clock="${esc(o)}">${esc(o)}</button>`).join('');
+    $('#clockMsg').innerHTML = ''; $('#clockMsg').className = 'msg';
+  }
+  function answerClock(o) {
+    if (!C || C.busy) return;
+    const it = C.items[C.idx];
+    C.busy = true;
+    it.ok = o === it.right;
+    $$('#clockOpts .clock-opt').forEach(b => {
+      b.disabled = true;
+      if (b.dataset.clock === it.right) b.classList.add('right');
+      else if (b.dataset.clock === o) b.classList.add('wrong');
+    });
+    if (it.ok) {
+      C.score++;
+      $('#clockScore').textContent = `⭐ ${C.score}`;
+      $('#clockMsg').className = 'msg good';
+      $('#clockMsg').textContent = `${pick(['Správně!', 'Výborně!', 'Ano!'])} ${it.right} ✓`;
+      SFX.ok();
+      setTimeout(nextClock, 1100);
+    } else {
+      $('#clockMsg').className = 'msg bad';
+      $('#clockMsg').innerHTML = `${clockWhy(C.lvl, it.h, it.m)}<br><button class="btn btn-primary" type="button" data-clock-next>Další ➜</button>`;
+      SFX.wrong();
+    }
+  }
+  function nextClock() {
+    if (!C || $('#clock').hidden) return;
+    C.busy = false;
+    C.idx++;
+    if (C.idx < C.items.length) { renderClock(); return; }
+    const r = setBest(C.key, C.score);
+    $('#clockFace').innerHTML = ''; $('#clockOpts').innerHTML = ''; $('#clockMsg').innerHTML = ''; $('#clockAsk').hidden = true;
+    $('#clockPath').innerHTML = C.items.map(x => `<span class="step ${x.ok ? 's2' : 's0'}">${x.ok ? '✓' : '✗'}</span>`).join('');
+    $('#clockEnd').innerHTML = endHtml(C.score, '⭐', C.key, r, CLOCK_N);
+    $('#clockEnd').hidden = false;
+    SFX.reward();
+    if (C.score === CLOCK_N) confetti(80);
+  }
+
   /* ---------------- události ---------------- */
   document.addEventListener('click', e => {
     const play = e.target.closest('[data-play], [data-again]');
     if (play) {
       const key = play.dataset.play || play.dataset.again;
-      if (key.startsWith('tiles')) startTiles(key); else startShop(key);
+      if (key.startsWith('tiles')) startTiles(key); else if (key.startsWith('clock')) startClock(key); else startShop(key);
       return;
     }
+    const co = e.target.closest('[data-clock]');
+    if (co) { answerClock(co.dataset.clock); return; }
+    if (e.target.closest('[data-clock-next]')) { nextClock(); return; }
     const t = e.target.closest('[data-tile]');
     if (t) { tapTile(+t.dataset.tile); return; }
     const k = e.target.closest('#shopKeypad [data-k]');

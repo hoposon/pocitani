@@ -42,7 +42,7 @@ const DEFAULT_SETTINGS = {
   bonus: true,       // po kole občas nabídnout bonusový příklad
   bonusChance: 40,   // v procentech
   bonusMoney: 2,     // Kč za bonusový příklad
-  bonusSec: 120,     // vteřiny YouTube / hraní za bonusový příklad
+  bonusSec: 30,      // vteřiny YouTube / hraní za bonusový příklad
   mulRows: [2, 3, 4, 5, 6, 7, 8, 9, 10],
   mulDivision: false,
   wordMax: 100,
@@ -52,8 +52,9 @@ const DEFAULT_SETTINGS = {
   shopQueue: false,    // Obchod: trpělivost zákazníků (časový tlak)
   shopTip: true,       // Obchod: dýško za rychlé obsloužení (časovač)
   moneyMax: 2,
-  videoSec: 60,
-  gameSec: 60,
+  videoSec: 30,
+  gameSec: 30,
+  dailyTimeSec: 600,  // nejvýš vteřin YouTube + hraní za den dohromady (0 = bez limitu)
   rewards: { money: true, video: true, game: true, sticker: true, picture: true, voucher: true, puzzle: true, riddle: true },
   vouchers: DEFAULT_VOUCHERS,
   words: [],
@@ -138,6 +139,7 @@ const SETTINGS_FORM_HTML = `
       <label>Maximum za kolo (minuty, např. 1 nebo 0,5) <input name="videoMax" type="number" min="0" max="60" step="0.25"></label>
       <label class="check"><input name="rw_game" type="checkbox"> Čas na hraní na tabletu</label>
       <label>Maximum za kolo (minuty, např. 1 nebo 0,5) <input name="gameMax" type="number" min="0" max="60" step="0.25"></label>
+      <label>Nejvýš času za den (minuty, YouTube a hraní dohromady, i z bonusů; 0 = bez limitu) <input name="dailyTimeMin" type="number" min="0" max="240" step="1"></label>
       <label class="check"><input name="rw_sticker" type="checkbox"> Nálepky do alba</label>
       <label class="check"><input name="rw_picture" type="checkbox"> Tajné auto (za bezchybné kolo jde do garáže)</label>
       <label class="check"><input name="rw_puzzle" type="checkbox"> Skládačka (auto po dílcích sbírané přes víc kol)</label>
@@ -182,6 +184,7 @@ function fillSettingsForm(f, s) {
   f.bonusMoney.value = s.bonusMoney;
   f.bonusMin.value = s.bonusSec / 60;
   f.gameMax.value = s.gameSec / 60;
+  f.dailyTimeMin.value = s.dailyTimeSec / 60;
   f.rw_puzzle.checked = s.rewards.puzzle;
   f.rw_riddle.checked = s.rewards.riddle;
   f.goalText.value = s.goalText;
@@ -224,12 +227,13 @@ function readSettingsForm(f, prev) {
     shopQueue: f.shopQueue.checked,
     shopTip: f.shopTip.checked,
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
-    videoSec: minToSec(f.videoMax.value, 60),
-    gameSec: minToSec(f.gameMax.value, 60),
+    videoSec: minToSec(f.videoMax.value, 30),
+    gameSec: minToSec(f.gameMax.value, 30),
+    dailyTimeSec: (v => (Number.isFinite(v) ? Math.min(14400, Math.max(0, Math.round(v) * 60)) : 600))(parseFloat(String(f.dailyTimeMin.value).replace(',', '.'))),
     bonus: f.bonus.checked,
     bonusChance: clamp(f.bonusChance.value, 0, 100, 40),
     bonusMoney: clamp(f.bonusMoney.value, 0, 100, 2),
-    bonusSec: minToSec(f.bonusMin.value, 120),
+    bonusSec: minToSec(f.bonusMin.value, 30),
     rewards: {
       money: f.rw_money.checked, video: f.rw_video.checked, game: f.rw_game.checked, sticker: f.rw_sticker.checked,
       picture: f.rw_picture.checked, voucher: f.rw_voucher.checked, puzzle: f.rw_puzzle.checked, riddle: f.rw_riddle.checked,

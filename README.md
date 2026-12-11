@@ -12,7 +12,7 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Napoprvé = ⭐⭐ a zlaté písmenko, napodruhé = ⭐ a stříbrné písmenko, nevyšlo = `?` v hesle.
 - Na konci se zadá heslo (chybějící písmenka se dají uhodnout) a otevře se dárek. Druh odměny je náhodný:
   - **peníze** do pokladničky (poměrně k hvězdičkám, max. nastavitelné),
-  - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 1 minuta za kolo, počítá se po 5 vteřinách; rodič čas v nastavení odečte, když ho Hugo vybere),
+  - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 30 s za kolo, počítá se po 5 vteřinách; denní strop YouTube + hraní dohromady výchozí 10 minut, pak padají jiné odměny; rodič čas v nastavení odečte, když ho Hugo vybere),
   - **skládačka**: dílky supersportu (0–3 za kolo podle výsledku), po 9 dílcích je auto v garáži,
   - **hádanka** (za ≥ 40 %, za bezchybné kolo dvě),
   - **nálepka** do alba (obyčejná / vzácná / zlatá podle výsledku),
@@ -55,10 +55,13 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
 
 - **Sčítání a odčítání** jde nejvýš do 100. Příklady do 500 jsou **bonusové**: bez rozkladu a bez časovače,
   mají vlastní dlaždici (normální kolo s heslem a odměnou) a po kole se občas (výchozí 40 %) nabídne
-  jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 2 minuty). Nastavuje se v nastavení pro rodiče.
+  jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 30 s). Nastavuje se v nastavení pro rodiče.
 - **Hry s čísly** ([games.js](games.js)), bez odměn, jen rekordy a srovnání s minulou hrou:
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
+  - **Hodiny**: 10 ciferníků, vybrat správný čas ze čtyř možností. Tři úrovně: celé a půl, se čtvrtěmi (česky
+    „čtvrt na pět“, „tři čtvrtě na osm“) a po 5 minutách (7:25). Mezi možnostmi jsou typické záměny (půl třetí × půl
+    čtvrté); po chybě se vysvětlí, kam ukazuje velká a malá ručička.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
