@@ -3,7 +3,7 @@
    Desítky / Stovky: najdi dvojice, které dají 10 (nebo 100), za minutu co nejvíc.
    Obchod: spočítej nákup a vrať zákazníkovi (mincemi), vydělané peníze jdou do pokladny obchodu
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
-   Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue).
+   Co je zapnuté, určuje nastavení dítěte (shopCoins, shopUpgrades, shopQueue, shopMul).
    Používá pomocné funkce a stav z app.js (S, save, show, $, $$, rnd, pick, shuffle, esc, plural, SFX, confetti).
    ========================================================= */
 (function () {
@@ -124,27 +124,40 @@
   }
 
   /* ---------------- Obchod: zboží a vybavení ---------------- */
-  const BASE_ITEMS = [['🍎', 'jablko'], ['🍌', 'banán'], ['🧃', 'džus'], ['🥕', 'mrkev'], ['🍞', 'chleba'], ['🥛', 'mléko']];
+  const BASE_ITEMS = [['🍎', 'jablko'], ['🍌', 'banán'], ['🧃', 'džus'], ['🥕', 'mrkev'], ['🍞', 'chleba'], ['🥛', 'mléko'], ['🥚', 'vejce'], ['🥖', 'rohlík']];
   const UPGRADES = [
-    { id: 'sweets', icon: '🍭', name: 'Sladkosti', price: 30, items: [['🍭', 'lízátko'], ['🍫', 'čokoláda'], ['🍬', 'bonbony'], ['🍩', 'kobliha']] },
+    { id: 'sweets', icon: '🍭', name: 'Sladkosti', price: 30, items: [['🍭', 'lízátko'], ['🍫', 'čokoláda'], ['🍬', 'bonbon'], ['🍩', 'kobliha']] },
     { id: 'flowers', icon: '🌷', name: 'Květiny ve výloze', price: 40 },
     { id: 'bell', icon: '🔔', name: 'Zvonek u dveří', price: 50, note: 'cinkne, když přijde zákazník' },
     { id: 'bakery', icon: '🥐', name: 'Pekárna', price: 60, items: [['🥐', 'croissant'], ['🥨', 'preclík'], ['🍪', 'sušenka'], ['🧁', 'dortík']] },
+    { id: 'balloons', icon: '🎈', name: 'Balónky u vchodu', price: 70 },
+    { id: 'veg', icon: '🥦', name: 'Zelenina', price: 80, items: [['🥦', 'brokolice'], ['🍅', 'rajče'], ['🥒', 'okurka'], ['🌽', 'kukuřice'], ['🧅', 'cibule']] },
     { id: 'ice', icon: '🍦', name: 'Zmrzlinový stánek', price: 100, items: [['🍦', 'zmrzlina'], ['🍧', 'ledová tříšť'], ['🍨', 'pohár']] },
     { id: 'cat', icon: '🐈', name: 'Kočka na pultu', price: 120 },
-    { id: 'school', icon: '✏️', name: 'Papírnictví', price: 150, items: [['✏️', 'tužka'], ['📓', 'sešit'], ['🖍️', 'pastelky'], ['📏', 'pravítko']] },
+    { id: 'school', icon: '✏️', name: 'Papírnictví', price: 150, items: [['✏️', 'tužka'], ['📓', 'sešit'], ['🖍️', 'pastelka'], ['📏', 'pravítko']] },
+    { id: 'radio', icon: '📻', name: 'Rádio', price: 160 },
+    { id: 'dairy', icon: '🧀', name: 'Mlékárna', price: 180, items: [['🧀', 'sýr'], ['🧈', 'máslo'], ['🥣', 'jogurt']] },
     { id: 'lights', icon: '✨', name: 'Světýlka', price: 200 },
-    { id: 'toys', icon: '🧸', name: 'Hračkářství', price: 250, items: [['🧸', 'medvídek'], ['🪀', 'jojo'], ['🚗', 'autíčko'], ['🎲', 'kostky'], ['🧩', 'puzzle']] },
+    { id: 'toys', icon: '🧸', name: 'Hračkářství', price: 250, items: [['🧸', 'medvídek'], ['🪀', 'jojo'], ['🚗', 'autíčko'], ['🎲', 'kostka'], ['🧩', 'puzzle']] },
     { id: 'sign', icon: '🪧', name: 'Cedule se jménem obchodu', price: 300 },
+    { id: 'fruit', icon: '🍓', name: 'Exotické ovoce', price: 350, items: [['🍓', 'jahoda'], ['🍍', 'ananas'], ['🥝', 'kiwi'], ['🥭', 'mango'], ['🍉', 'meloun']] },
     { id: 'sport', icon: '⚽', name: 'Sport', price: 400, items: [['⚽', 'míč'], ['🛹', 'skateboard'], ['🏓', 'pingpong'], ['🪁', 'drak']] },
+    { id: 'dog', icon: '🐕', name: 'Pes hlídač', price: 450 },
+    { id: 'pets', icon: '🐠', name: 'Zverimex', price: 500, items: [['🐠', 'rybička'], ['🦴', 'kost pro psa'], ['🐢', 'želvička'], ['🪺', 'ptačí budka']] },
     { id: 'robot', icon: '🤖', name: 'Robot pomocník', price: 600, note: 'pochválí tě, když vrátíš nejmíň mincí' },
+    { id: 'aquarium', icon: '🐡', name: 'Akvárium', price: 700 },
+    { id: 'carousel', icon: '🎠', name: 'Kolotoč před obchodem', price: 800 },
+    { id: 'garden', icon: '🌻', name: 'Zahradnictví', price: 900, items: [['🌻', 'slunečnice'], ['🌹', 'růže'], ['🌵', 'kaktus'], ['🪴', 'kytka v květináči']] },
+    { id: 'van', icon: '🚚', name: 'Dodávka na rozvoz', price: 1000 },
+    { id: 'rocket', icon: '🚀', name: 'Raketa na střeše', price: 1200 },
+    { id: 'mall', icon: '🏬', name: 'Obchodní dům', price: 1500, note: 'z obchodu je obchodní dům' },
   ];
   const owns = id => S.settings.shopUpgrades && S.shop.owned.includes(id);
   function shopItems() {
     const packs = UPGRADES.filter(u => u.items && (!S.settings.shopUpgrades || S.shop.owned.includes(u.id)));
     return BASE_ITEMS.concat(...packs.map(u => u.items));
   }
-  const decorHtml = () => UPGRADES.filter(u => !u.items && u.id !== 'sign' && owns(u.id)).map(u => u.icon).join(' ');
+  const decorHtml = () => UPGRADES.filter(u => !u.items && !['sign', 'mall'].includes(u.id) && owns(u.id)).map(u => u.icon).join(' ');
 
   function renderStore(msg = '') {
     $('#storeCashBig').textContent = `${S.shop.cash} Kč`;
@@ -184,15 +197,23 @@
   function makeCustomer(big) {
     const pool = shopItems();
     let items, total;
+    // Velký obchod: zhruba tři z pěti zákazníků chtějí víc kusů jedné věci → malá násobilka
+    const mul = big && S.settings.shopMul && Math.random() < 0.6;
     do {
-      const n = big ? rnd(1, 3) : rnd(1, 2);
-      items = shuffle(pool.slice()).slice(0, n).map(([e, name]) => ({ e, name, price: big ? rnd(5, 45) : rnd(1, 9) }));
+      const n = big && !mul ? rnd(1, 3) : rnd(1, 2);
+      items = shuffle(pool.slice()).slice(0, n).map(([e, name]) => ({ e, name, qty: 1, unit: 0, price: big ? rnd(5, 45) : rnd(1, 9) }));
+      if (mul) {
+        const x = items[0];
+        x.qty = rnd(2, 10); x.unit = rnd(2, 10);
+        x.price = x.qty * x.unit;
+      }
       total = items.reduce((s, x) => s + x.price, 0);
-    } while (total > (big ? 99 : 19) || (big && items.length === 1 && total % 10 === 0));
+    } while (total > (big ? 99 : 19) || (big && items.length === 1 && total % 10 === 0)
+      || (mul && items[0].price < 12));
     const notes = big ? [50, 100] : [10, 20];
     let paid = notes.find(x => x >= total);
     if (paid === total) paid = notes[notes.length - 1];
-    const steps = items.length > 1 ? ['sum', 'change'] : ['change'];
+    const steps = (items[0].qty > 1 ? ['mul'] : []).concat(items.length > 1 ? ['sum'] : [], ['change']);
     return { who: pick(PEOPLE), items, total, paid, steps, served: true };
   }
 
@@ -215,7 +236,7 @@
 
   const curC = () => P.customers[P.idx];
   const curStep = () => curC().steps[P.step];
-  const answer = () => (curStep() === 'sum' ? curC().total : curC().paid - curC().total);
+  const answer = () => ({ mul: curC().items[0].price, sum: curC().total }[curStep()] ?? curC().paid - curC().total);
   const coinMode = () => P.coins && curStep() === 'change';
   const coinSet = () => (P.big ? COINS.big : COINS.small);
   const given = () => P.given.reduce((a, b) => a + b, 0);
@@ -267,14 +288,20 @@
     const c = curC();
     $('#shopPath').innerHTML = P.customers.map((x, i) => `<span class="step${i < P.idx ? (x.served ? ' s2' : ' s0') : i === P.idx ? ' cur' : ''}">${i < P.idx ? (x.served ? '✓' : '😠') : x.who}</span>`).join('');
     $('#shopScore').textContent = `⭐ ${P.stars}`;
-    const sign = owns('sign') ? `<div class="shop-sign">🪧 Obchod • ${esc(S.settings.name || 'Hugo')}</div>` : '';
+    const sign = owns('sign') || owns('mall') ? `<div class="shop-sign">${owns('mall') ? '🏬 Obchodní dům' : '🪧 Obchod'} • ${esc(S.settings.name || 'Hugo')}</div>` : '';
     const decor = decorHtml();
     $('#shopCustomer').innerHTML = `${sign}<span class="who">${c.who}${P.queue ? '<small id="shopMood"></small>' : ''}</span>
       <span class="cash">🏪 V kase: <b>${P.cash} Kč</b>${decor ? `<br><span class="decor">${decor}</span>` : ''}</span>`;
-    $('#shopItems').innerHTML = c.items.map(x => `<div class="item"><span>${x.e}</span><small>${esc(x.name)}</small><b>${x.price} Kč</b></div>`).join('');
+    const mulOpen = curStep() === 'mul';
+    $('#shopItems').innerHTML = c.items.map((x, i) => x.qty > 1
+      ? `<div class="item multi"><span class="many">${`<i>${x.e}</i>`.repeat(x.qty)}</span><small>${x.qty} × ${esc(x.name)}</small><b>${x.qty} × ${x.unit} Kč${i === 0 && !mulOpen ? ` = ${x.price} Kč` : ''}</b></div>`
+      : `<div class="item"><span>${x.e}</span><small>${esc(x.name)}</small><b>${x.price} Kč</b></div>`).join('');
     const box = `<span class="box active">${esc(P.value)}</span>`;
     const n = v => `<span class="n">${v}</span>`, op = v => `<span class="op">${v}</span>`;
-    if (curStep() === 'sum') {
+    if (mulOpen) {
+      const x = c.items[0];
+      $('#shopQ').innerHTML = `<p class="shop-ask">${esc(x.name[0].toUpperCase() + x.name.slice(1))} stojí <b>${x.unit} Kč</b>. Zákazník chce <b>${x.qty} ${plural(x.qty, ['kus', 'kusy', 'kusů'])}</b>. Kolik za ně zaplatí?</p>${n(x.qty)}${op('×')}${n(x.unit)}${op('=')}${box}`;
+    } else if (curStep() === 'sum') {
       $('#shopQ').innerHTML = `<p class="shop-ask">Kolik to stojí dohromady?</p>${c.items.map(x => n(x.price)).join(op('+'))}${op('=')}${box}`;
     } else if (!P.coins) {
       $('#shopQ').innerHTML = `<p class="shop-ask">Nákup stojí <b>${c.total} Kč</b>. Zákazník platí <b>${c.paid} Kč</b> ${c.paid >= 50 ? '💵' : '🪙'}. Kolik mu vrátíš?</p>` +
@@ -343,7 +370,12 @@
       renderShop();
     } else {
       msg.className = 'msg bad';
-      msg.innerHTML = curStep() === 'sum'
+      const x = c.items[0];
+      msg.innerHTML = curStep() === 'mul'
+        ? (x.qty <= 5
+          ? `${x.qty} × ${x.unit} = ${Array(x.qty).fill(x.unit).join(' + ')} = <b>${x.price} Kč</b>.`
+          : `${x.qty} × ${x.unit}: 5 × ${x.unit} = ${5 * x.unit} a ${x.qty - 5} × ${x.unit} = ${(x.qty - 5) * x.unit}, dohromady <b>${x.price} Kč</b>.`)
+        : curStep() === 'sum'
         ? `Dohromady to stojí ${c.items.map(x => x.price).join(' + ')} = <b>${c.total} Kč</b>.`
         : changeHow(c.total, c.paid) + (P.coins ? ` Třeba takhle: ${fewestCoins(right, coinSet()).join(' + ')}.` : '');
       SFX.fail();

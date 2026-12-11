@@ -62,8 +62,10 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
     - **vracení mincemi** (1–50 Kč) místo psaní čísla, hvězdička navíc za nejmenší počet mincí,
-    - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje nové zboží a vybavení (zvonek, kočka, cedule…),
+    - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje nové zboží a vybavení (zvonek, kočka, cedule… až po obchodní dům za 1500 Kč),
     - **trpělivost zákazníků**: ubývá jim čas, kdo se nedočká, odejde bez nákupu (výchozí vypnuto).
+    - **násobilka ve Velkém obchodě**: zákazník chce víc kusů jedné věci (6 vajec po 4 Kč), nejdřív se spočítá
+      součin, pak součet a vrácení.
 
 ## Slovní úlohy
 
