@@ -1,7 +1,7 @@
 /* =========================================================
    HRY S ČÍSLY (bez odměn, jen pro radost a rekordy)
    Desítky / Stovky: najdi dvojice, které dají 10 (nebo 100), za minutu co nejvíc.
-   Hodiny: 10 ciferníků, vybrat správný čas ze čtyř (česky slovy, nebo digitálně po 5 minutách).
+   Hodiny: 10 úloh, střídavě ciferník → vybrat čas ze čtyř a čas → vybrat ciferník ze čtyř (česky slovy, nebo digitálně 0:00–23:55).
    Obchod: spočítej nákup a vrať zákazníkovi (mincemi), vydělané peníze jdou do pokladny obchodu
    a za ně se kupuje zboží a vybavení. Volitelně fronta s trpělivostí zákazníků.
    Tržnice (shopmul) je Velký obchod, kde každý zákazník chce víc kusů jedné věci (malá násobilka).
@@ -478,15 +478,17 @@
   }
 
   /* ---------------- Hodiny ---------------- */
-  // clock1: celé a půl, clock2: + čtvrt a tři čtvrtě (česky slovy), clock3: po 5 minutách (digitálně)
+  // clock1: celé a půl, clock2: + čtvrt a tři čtvrtě (česky slovy), clock3: po 5 minutách, digitálně 0:00–23:55.
+  // Úlohy se střídají: lichá = ciferník a 4 časy, sudá = čas a 4 ciferníky.
   const CLOCK_N = 10;
   const NOM = ['dvanáct', 'jedna', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
   const ACC = ['dvanáct', 'jednu', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
   const ORD = ['dvanácté', 'první', 'druhé', 'třetí', 'čtvrté', 'páté', 'šesté', 'sedmé', 'osmé', 'deváté', 'desáté', 'jedenácté', 'dvanácté'];
   let C = null;
-  const h12 = h => ((h - 1 + 120) % 12) + 1;
-  /** Čas česky slovy (h 1–12, m 0/15/30/45). */
+  const h12 = h => ((h - 1 + 120) % 12) + 1;   // 0–23 → 1–12 (jak to ukazuje ciferník)
+  /** Čas česky slovy (m 0/15/30/45). */
   function clockWords(h, m) {
+    h = h12(h);
     const nx = h12(h + 1);
     if (m === 0) return h === 1 ? 'jedna hodina' : `${NOM[h]} ${h <= 4 ? 'hodiny' : 'hodin'}`;
     if (m === 15) return `čtvrt na ${ACC[nx]}`;
@@ -495,11 +497,21 @@
   }
   const digital = (h, m) => `${h}:${String(m).padStart(2, '0')}`;
   const clockLabel = (lvl, h, m) => (lvl === 3 ? digital(h, m) : clockWords(h, m));
+  const sameFace = (a, b) => h12(a[0]) === h12(b[0]) && a[1] === b[1];
+  function dayPart(h) {
+    if (h < 5) return '🌙 Je noc';
+    if (h < 9) return '🌅 Je ráno';
+    if (h < 12) return '☀️ Je dopoledne';
+    if (h < 13) return '☀️ Je poledne';
+    if (h < 18) return '☀️ Je odpoledne';
+    if (h < 22) return '🌆 Je večer';
+    return '🌙 Je noc';
+  }
 
-  function clockSvg(h, m) {
+  function clockSvg(h, m, small = false) {
     const ha = ((h % 12) + m / 60) * 30, ma = m * 6;
     let marks = '';
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 60; i += small ? 5 : 1) {
       const big = i % 5 === 0, a = i * 6 * Math.PI / 180, r1 = big ? 80 : 85;
       marks += `<line x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + 90 * Math.sin(a)}" y2="${100 - 90 * Math.cos(a)}" class="${big ? 'tk big' : 'tk'}"/>`;
     }
@@ -508,56 +520,75 @@
       const a = i * 30 * Math.PI / 180;
       nums += `<text x="${100 + 67 * Math.sin(a)}" y="${100 - 67 * Math.cos(a)}">${i}</text>`;
     }
-    return `<svg viewBox="0 0 200 200" role="img" aria-label="hodiny"><circle cx="100" cy="100" r="95" class="rim"/>${marks}${nums}
+    return `<svg class="clk" viewBox="0 0 200 200" role="img" aria-label="hodiny"><circle cx="100" cy="100" r="95" class="rim"/>${marks}${nums}
       <line x1="100" y1="100" x2="100" y2="52" class="hand-h" transform="rotate(${ha} 100 100)"/>
       <line x1="100" y1="100" x2="100" y2="24" class="hand-m" transform="rotate(${ma} 100 100)"/>
       <circle cx="100" cy="100" r="6" class="pin"/></svg>`;
   }
 
-  function makeClock(lvl) {
-    const h = rnd(1, 12);
+  function makeClock(lvl, rev) {
+    const h = lvl === 3 ? rnd(0, 23) : rnd(1, 12);
     const ms = lvl === 1 ? [0, 30] : lvl === 2 ? [0, 15, 30, 45] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
     const m = pick(ms);
-    // typické záměny: o hodinu vedle (půl třetí × půl čtvrté), prohozené ručičky, jiné minuty
-    const cand = [[h12(h + 1), m], [h12(h - 1), m], [h, pick(ms.filter(x => x !== m))], [h12(h + 1), pick(ms.filter(x => x !== m))]];
-    if (lvl === 3 && m % 5 === 0 && m / 5 !== h % 12) cand.push([m / 5 || 12, (h % 12) * 5]); // prohozené ručičky
-    const right = clockLabel(lvl, h, m);
+    const other = () => pick(ms.filter(x => x !== m));
+    // typické záměny: o hodinu vedle (půl třetí × půl čtvrté), jiné minuty, prohozené ručičky,
+    // a u 24 hodin ráno × odpoledne (4:30 × 16:30) – jen když se ukazuje ciferník a ptáme se na čas
+    const cand = [[h + 1, m], [h - 1, m], [h, other()], [h + 1, other()], [h - 1, other()]];
+    if (lvl === 3 && m / 5 !== h % 12) cand.push([m / 5, (h % 12) * 5 + (h >= 12 ? 0 : 0)]);
+    if (lvl === 3 && !rev) cand.unshift([(h + 12) % 24, m]);
+    const norm = ([ch, cm]) => [lvl === 3 ? (ch + 24) % 24 : h12(ch), cm];
+    const right = [h, m];
     const opts = [right];
-    for (const [ch, cm] of shuffle(cand)) {
-      const l = clockLabel(lvl, ch, cm);
-      if (!opts.includes(l)) opts.push(l);
-      if (opts.length === 4) break;
-    }
-    while (opts.length < 4) { const l = clockLabel(lvl, rnd(1, 12), pick(ms)); if (!opts.includes(l)) opts.push(l); }
-    return { h, m, right, opts: shuffle(opts) };
+    const clash = c => opts.some(o => (rev ? sameFace(o, c) : clockLabel(lvl, ...o) === clockLabel(lvl, ...c)));
+    const first = lvl === 3 && !rev ? cand.shift() : null;
+    if (first && !clash(norm(first))) opts.push(norm(first));
+    for (const c of shuffle(cand).map(norm)) { if (opts.length === 4) break; if (!clash(c)) opts.push(c); }
+    while (opts.length < 4) { const c = norm([rnd(0, 23), pick(ms)]); if (!clash(c)) opts.push(c); }
+    return { h, m, rev, right: digital(h, m), opts: shuffle(opts) };
   }
 
   /** Vysvětlení, proč je to tenhle čas. */
   function clockWhy(lvl, h, m) {
-    const nx = h12(h + 1);
+    const fh = h12(h), nx = h12(fh + 1);
     const minute = m === 0 ? 'velká ručička ukazuje nahoru na 12' : m === 30 ? 'velká ručička ukazuje dolů na 6'
       : m === 15 ? 'velká ručička ukazuje na 3' : m === 45 ? 'velká ručička ukazuje na 9' : `velká ručička je na ${m / 5}, to je ${m} minut`;
-    const hour = m === 0 ? `malá ručička na ${h}` : `malá ručička je mezi ${h} a ${nx}`;
-    const tail = lvl === 3 ? `Je ${digital(h, m)}.` : m === 0 ? `Je ${clockWords(h, m)}.`
-      : `Je ${clockWords(h, m)}${m === 30 ? `, to je ${h}:30 (půl cesty k ${nx})` : `, to je ${digital(h, m)}`}.`;
+    const hour = m === 0 ? `malá ručička na ${fh}` : `malá ručička je mezi ${fh} a ${nx}`;
+    let tail;
+    if (lvl === 3) {
+      tail = h >= 13 ? `Po poledni se k hodinám přičítá 12: ${fh} + 12 = ${h}, takže je ${digital(h, m)}.`
+        : h === 0 ? `O půlnoci se počítá od nuly, takže je ${digital(h, m)}.` : `Je ${digital(h, m)}.`;
+    } else {
+      tail = `Je ${clockWords(h, m)}${m === 0 ? '' : `, to je ${digital(fh, m)}`}.`;
+    }
     return `${minute[0].toUpperCase()}${minute.slice(1)}, ${hour}. ${tail}`;
   }
 
   function startClock(key) {
     const lvl = +key.slice(-1);
     C = { key, lvl, items: [], idx: 0, score: 0, busy: false };
-    for (let i = 0; i < CLOCK_N; i++) C.items.push(makeClock(lvl));
+    for (let i = 0; i < CLOCK_N; i++) C.items.push(makeClock(lvl, i % 2 === 1));
     show('clock');
     $('#clockEnd').hidden = true;
     renderClock();
   }
   function renderClock() {
-    const it = C.items[C.idx];
+    const it = C.items[C.idx], lvl = C.lvl;
     $('#clockPath').innerHTML = C.items.map((x, i) => `<span class="step${i < C.idx ? (x.ok ? ' s2' : ' s0') : i === C.idx ? ' cur' : ''}">${i < C.idx ? (x.ok ? '✓' : '✗') : i + 1}</span>`).join('');
     $('#clockScore').textContent = `⭐ ${C.score}`;
     $('#clockAsk').hidden = false;
-    $('#clockFace').innerHTML = clockSvg(it.h, it.m);
-    $('#clockOpts').innerHTML = it.opts.map(o => `<button class="btn clock-opt" type="button" data-clock="${esc(o)}">${esc(o)}</button>`).join('');
+    if (it.rev) {
+      $('#clockAsk').innerHTML = `Které hodiny ukazují <b class="clock-target">${esc(clockLabel(lvl, it.h, it.m))}</b>?`;
+      $('#clockFace').innerHTML = '';
+      $('#clockFace').hidden = true;
+      $('#clockOpts').className = 'clock-opts faces';
+      $('#clockOpts').innerHTML = it.opts.map(([h, m]) => `<button class="clock-opt face" type="button" data-clock="${digital(h, m)}">${clockSvg(h, m, true)}</button>`).join('');
+    } else {
+      $('#clockAsk').innerHTML = lvl === 3 ? `${dayPart(it.h)}. Kolik je hodin?` : 'Kolik je hodin?';
+      $('#clockFace').hidden = false;
+      $('#clockFace').innerHTML = clockSvg(it.h, it.m);
+      $('#clockOpts').className = 'clock-opts';
+      $('#clockOpts').innerHTML = it.opts.map(([h, m]) => `<button class="btn clock-opt" type="button" data-clock="${digital(h, m)}">${esc(clockLabel(lvl, h, m))}</button>`).join('');
+    }
     $('#clockMsg').innerHTML = ''; $('#clockMsg').className = 'msg';
   }
   function answerClock(o) {
@@ -574,12 +605,12 @@
       C.score++;
       $('#clockScore').textContent = `⭐ ${C.score}`;
       $('#clockMsg').className = 'msg good';
-      $('#clockMsg').textContent = `${pick(['Správně!', 'Výborně!', 'Ano!'])} ${it.right} ✓`;
+      $('#clockMsg').textContent = `${pick(['Správně!', 'Výborně!', 'Ano!'])} ${clockLabel(C.lvl, it.h, it.m)} ✓`;
       SFX.ok();
       setTimeout(nextClock, 1100);
     } else {
       $('#clockMsg').className = 'msg bad';
-      $('#clockMsg').innerHTML = `${clockWhy(C.lvl, it.h, it.m)}<br><button class="btn btn-primary" type="button" data-clock-next>Další ➜</button>`;
+      $('#clockMsg').innerHTML = `${it.rev ? 'Správné jsou zelené hodiny. ' : ''}${clockWhy(C.lvl, it.h, it.m)}<br><button class="btn btn-primary" type="button" data-clock-next>Další ➜</button>`;
       SFX.wrong();
     }
   }

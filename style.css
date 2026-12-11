@@ -450,15 +450,22 @@ body.fx-shake { animation: shake .12s linear 5; }
 /* Hodiny */
 .clock-face { width: min(300px, 70vw, 38vh); margin: 4px auto 12px; }
 .clock-face svg { width: 100%; height: auto; display: block; }
-.clock-face .rim { fill: #fff; stroke: var(--blue); stroke-width: 6; }
-.clock-face .tk { stroke: #b9b1a0; stroke-width: 1.5; }
-.clock-face .tk.big { stroke: #3b4652; stroke-width: 3; }
-.clock-face text { font-size: 17px; font-weight: 800; fill: #2b2b2b; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
-.clock-face .hand-h { stroke: #e63946; stroke-width: 8; stroke-linecap: round; }
-.clock-face .hand-m { stroke: #1d3557; stroke-width: 5; stroke-linecap: round; }
-.clock-face .pin { fill: #1d3557; }
+.clk .rim { fill: #fff; stroke: var(--blue); stroke-width: 6; }
+.clk .tk { stroke: #b9b1a0; stroke-width: 1.5; }
+.clk .tk.big { stroke: #3b4652; stroke-width: 3; }
+.clk text { font-size: 17px; font-weight: 800; fill: #2b2b2b; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
+.clk .hand-h { stroke: #e63946; stroke-width: 8; stroke-linecap: round; }
+.clk .hand-m { stroke: #1d3557; stroke-width: 5; stroke-linecap: round; }
+.clk .pin { fill: #1d3557; }
 .clock-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 520px; margin: 0 auto; }
 .clock-opt { font-size: 1.25rem; padding: 14px 10px; }
 .clock-opt.right { background: var(--good); color: #fff; }
 .clock-opt.wrong { background: var(--bad); color: #fff; }
 #clockMsg .btn { margin-top: 10px; }
+.clock-opts.faces { grid-template-columns: repeat(2, minmax(0, 220px)); justify-content: center; gap: 14px; }
+.clock-opt.face { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 8px; border: 4px solid transparent; }
+.clock-opt.face svg { width: 100%; height: auto; display: block; }
+.clock-opt.face.right { background: var(--card); border-color: var(--good); }
+.clock-opt.face.wrong { background: var(--card); border-color: var(--bad); }
+.clock-target { font-size: 1.6em; color: var(--blue); }
+#clockAsk { font-size: 1.3rem; }
