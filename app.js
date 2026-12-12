@@ -158,6 +158,13 @@ const saveAcc = () => localStorage.setItem(ACC_KEY, JSON.stringify(ACC));
 const kid = () => ACC.kids[ACC.active] || null;
 const storeKey = () => (kid() ? kidKey(ACC.active) : STORE_KEY);
 
+/** Dřív měla dílky jen Skládačka (puzzle.have); teď má každé rozdělané auto svoje dílky. */
+function migratePartCars(s) {
+  const pc = { ...(s.partCars || {}) };
+  const p = s.puzzle;
+  if (p && p.id && p.have && p.have.length && !(s.cars || {})[p.id]) pc[p.id] = [...new Set([...(pc[p.id] || []), ...p.have])];
+  return pc;
+}
 function loadState() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(storeKey())) || {}; } catch (e) { /* prázdné */ }
@@ -180,7 +187,8 @@ function loadState() {
     lastRound: s.lastRound || {},
     best: { streak: 0, day: 0, ...(s.best || {}) },
     goal: { stars: 0, reached: 0, ...(s.goal || {}) },
-    puzzle: s.puzzle || null,
+    puzzle: s.puzzle && s.puzzle.id ? { id: s.puzzle.id } : null,   // auto, na které jde Skládačka
+    partCars: migratePartCars(s),                                    // rozdělaná auta: { id: [dílky 0–8] }
     riddles: s.riddles || [],
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
@@ -715,11 +723,11 @@ function renderHome() {
    ========================================================= */
 let G = null;
 
-function startGame(mode) {
+function startGame(mode, target = null) {
   const word = pickWord();
   const letters = [...word].filter(ch => ch !== ' ');
   G = {
-    mode, word, letters,
+    mode, word, letters, target,
     tasks: buildRound(mode, letters.length),
     idx: 0, results: [], attempt: 1,
     values: [], locked: [], active: 0, phase: 'answer', timer: null,
@@ -1225,7 +1233,8 @@ function stickerCard(s, isNew) {
 
 function revealReward(got, max) {
   const r = got / max;
-  const type = chooseRewardType();
+  // hraje se o konkrétní rozdělané auto z garáže → odměnou jsou jeho dílky
+  const type = G.target && S.partCars[G.target] && !S.cars[G.target] ? 'puzzle' : chooseRewardType();
   let html = '';
   let could = '';
   const perfect = r === 1;
@@ -1233,7 +1242,9 @@ function revealReward(got, max) {
   if (BANKS[type]) {
     const b = BANKS[type];
     const mx = S.settings[b.max];
-    const full = Math.round(mx * r / b.step) * b.step;
+    // plná částka jen za kolo celé napoprvé; jinak aspoň o krok míň (2 Kč max → 15/18 dá 1 Kč, ne 2)
+    let full = Math.round(mx * r / b.step) * b.step;
+    if (!perfect && full >= mx) full = Math.max(0, mx - b.step);
     const earned = b.time ? takeTime(full) : full;
     const capped = earned < full;
     G.rewardLog = `${b.icon} ${b.short(earned)}${b.what} (max ${b.short(mx)})`;
@@ -1251,10 +1262,11 @@ function revealReward(got, max) {
   }
 
   if (type === 'puzzle') {
-    const res = givePuzzle(r);
+    const res = givePuzzle(r, G.target);
     html = res.html;
-    G.rewardLog = `🧩 ${res.got} ${plural(res.got, ['dílek', 'dílky', 'dílků'])} auta`;
-    if (res.got < 3) could = `Kdybys všechno spočítal napoprvé, dostal bys <b>3 dílky</b> auta.`;
+    G.rewardLog = `🧩 ${res.got} ${plural(res.got, ['dílek', 'dílky', 'dílků'])} auta ${res.car.name}`;
+    if (!perfect && !res.done) could = G.target ? `Kdybys všechno spočítal napoprvé, bylo by auto <b>celé tvoje</b>.`
+      : res.got < 3 ? `Kdybys všechno spočítal napoprvé, dostal bys <b>3 dílky</b> auta.` : '';
   }
 
   if (type === 'riddle') {
@@ -1283,7 +1295,16 @@ function revealReward(got, max) {
       const isNew = !S.cars[car.id];
       S.cars[car.id] = (S.cars[car.id] || 0) + 1;
       html += `<p>Celé auto! ${isNew ? `<b>${esc(car.name)} je teď v tvé garáži.</b> 🏁` : 'Tohle už v garáži máš.'}</p>`;
+      delete S.partCars[car.id];
     } else {
+      // napůl vyhrané auto jde do garáže po dílcích; o zbytek se dá hrát
+      if (!S.cars[car.id]) {
+        const before = (S.partCars[car.id] || []).length;
+        const res = addPieces(car, Math.min(Math.round(r * 9), 8 - before));
+        const have = res.have.length;
+        if (have) html += `<p>🧩 Z auta máš <b>${have} z 9 dílků</b>. Najdeš ho v garáži a můžeš hrát o zbytek!</p>`;
+        G.rewardLog += ` (${have}/9 dílků)`;
+      }
       could = `Kdybys všechno spočítal napoprvé, viděl bys <b>celé auto</b> a ${esc(car.name)} by bylo <b>tvoje</b>.`;
     }
   }
@@ -1437,29 +1458,44 @@ function confetti(n) {
   setTimeout(() => { box.innerHTML = ''; }, 5000);
 }
 
-/* ---------- skládačka: 9 dílků, sbírá se přes víc kol ---------- */
-function givePuzzle(r) {
-  if (!S.puzzle || !CARS.find(c => c.id === S.puzzle.id)) {
-    // rozdělaná skládačka ze starého obrázku: dílky zůstanou, jen se z ní stane auto
-    S.puzzle = { id: pickCar({ common: 5, rare: 3, legend: 1 }).id, have: S.puzzle ? S.puzzle.have : [] };
+/* ---------- dílky aut: 9 dílků, sbírají se přes víc kol ---------- */
+const piecesOf = id => S.partCars[id] || [];
+/** Přidá autu n nových dílků; s 9 dílky je auto celé v garáži. */
+function addPieces(car, n) {
+  const old = piecesOf(car.id).slice();
+  const fresh = shuffle([...Array(9).keys()].filter(i => !old.includes(i))).slice(0, Math.max(0, n));
+  const have = [...old, ...fresh];
+  const done = have.length >= 9;
+  if (done) { S.cars[car.id] = (S.cars[car.id] || 0) + 1; delete S.partCars[car.id]; }
+  else if (have.length) S.partCars[car.id] = have;
+  return { old, fresh, have, done };
+}
+function piecesTiles(have, fresh = []) {
+  return `<div class="tiles" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">` +
+    [...Array(9).keys()].map(i => fresh.includes(i) ? '<div class="tile-cover new">✨</div>'
+      : have.includes(i) ? '<div class="tile-cover open"></div>' : '<div class="tile-cover">🧩</div>').join('') + '</div>';
+}
+
+/** Skládačka: dílky k autu. target = auto z garáže, o které se hraje (pak padá i víc dílků). */
+function givePuzzle(r, target) {
+  let car = target && CARS.find(c => c.id === target && !S.cars[c.id]);
+  if (!car) {
+    if (!S.puzzle || S.cars[S.puzzle.id] || !CARS.find(c => c.id === S.puzzle.id)) S.puzzle = { id: pickCar({ common: 5, rare: 3, legend: 1 }).id };
+    car = CARS.find(c => c.id === S.puzzle.id);
   }
-  const car = CARS.find(c => c.id === S.puzzle.id);
-  const got = r === 1 ? 3 : r >= 0.7 ? 2 : r >= 0.4 ? 1 : 0;
-  const missing = shuffle([...Array(9).keys()].filter(i => !S.puzzle.have.includes(i)));
-  const fresh = missing.slice(0, got);
-  const old = S.puzzle.have.slice();
-  S.puzzle.have.push(...fresh);
-  const covers = [...Array(9).keys()].map(i => old.includes(i) ? '<div class="tile-cover open"></div>'
-    : fresh.includes(i) ? '<div class="tile-cover new">✨</div>' : '<div class="tile-cover">🧩</div>').join('');
+  const missing = 9 - piecesOf(car.id).length;
+  const got = target
+    // celé auto za kolo bez chyby; jinak nejvýš o dílek míň (poslední dílek stačí aspoň 80 %)
+    ? (r === 1 ? missing : missing === 1 ? (r >= 0.8 ? 1 : 0) : Math.min(missing - 1, Math.max(r >= 0.4 ? 1 : 0, Math.round(r * missing))))
+    : Math.min(missing, r === 1 ? 3 : r >= 0.7 ? 2 : r >= 0.4 ? 1 : 0);
+  const res = addPieces(car, got);
   let html = `<h3>${got ? `${got} ${plural(got, ['nový dílek', 'nové dílky', 'nových dílků'])} auta!` : 'Dílek tentokrát utekl…'}</h3>` +
-    carCard(car, { tiles: `<div class="tiles" style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">${covers}</div>` });
-  const have = S.puzzle.have.length;
-  if (have >= 9) {
-    S.cars[car.id] = (S.cars[car.id] || 0) + 1;
+    carCard(car, { tiles: piecesTiles(res.old, res.fresh) });
+  if (res.done) {
     html += `<p><b>Hotovo! ${esc(car.name)} je teď v tvé garáži.</b> 🏁🎉</p>`;
-    S.puzzle = null;
-  } else html += `<p>Máš ${have} z 9 dílků. Chybí ještě ${9 - have}.</p>`;
-  return { html, got };
+    if (S.puzzle && S.puzzle.id === car.id) S.puzzle = null;
+  } else html += `<p>Máš ${res.have.length} z 9 dílků. Chybí ještě ${9 - res.have.length}.</p>`;
+  return { html, got, car, done: res.done };
 }
 
 /* ---------- hádanky ---------- */
@@ -1899,11 +1935,15 @@ function renderAlbum() {
       }).join('')}</div>`).join('');
   } else if (albumTab === 'cars') {
     const owned = CARS.filter(c => S.cars[c.id]).length;
+    const part = CARS.filter(c => !S.cars[c.id] && piecesOf(c.id).length).length;
     const old = SCENES.filter(sc => S.scenes[sc.id]);
-    body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
+    body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut${part ? ` a ${part} ${plural(part, ['rozdělané', 'rozdělaná', 'rozdělaných'])} 🧩 – klepni na ${part === 1 ? 'něj' : 'ně'} a hraj o zbytek` : ''}. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
       ['common', 'rare', 'legend'].map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
         CARS.filter(c => c.tier === t).map(c => S.cars[c.id]
           ? `<figure class="car-zoomable" data-car="${c.id}">${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
+          : piecesOf(c.id).length
+          ? `<figure class="car-zoomable car-part" data-car="${c.id}">${carCard(c, { tiles: piecesTiles(piecesOf(c.id)) })}` +
+            `<span class="part-badge">🧩 ${piecesOf(c.id).length}/9</span></figure>`
           : `<figure><div class="car-card locked ${t}"><div class="car-photo">❓</div><div class="car-info"><b>???</b>` +
             `<span class="tier-badge">${TIER[t].icon} ${TIER[t].label}</span></div></div></figure>`).join('') + '</div>').join('') +
       (old.length ? `<h3>Starší obrázky</h3><div class="scene-grid">${old.map(sc =>
@@ -1998,13 +2038,32 @@ function saveSettings(e) {
    UDÁLOSTI
    ========================================================= */
 /** Auto z garáže přes celou obrazovku; zavře se klepnutím kamkoli (kromě odkazu na autora fotky). */
+const PLAY_FOR = ['desitka', 'addsub', 'mul', 'word', 'clock', 'mix', 'bonus'];
 function openCar(id) {
   const c = CARS.find(x => x.id === id);
-  if (!c || !S.cars[c.id]) return;
+  if (!c) return;
+  const have = piecesOf(c.id).length;
+  if (!S.cars[c.id] && !have) return;
   const el = document.createElement('div');
-  el.className = 'car-zoom';
-  el.innerHTML = `<button class="icon-btn car-zoom-x" type="button" aria-label="Zavřít">✖</button>${carCard(c)}<p class="credit">${carCredit(c)}</p>`;
-  el.addEventListener('click', e => { if (!e.target.closest('a')) el.remove(); });
+  const part = !S.cars[c.id];
+  el.className = part ? 'car-zoom part' : 'car-zoom';
+  el.innerHTML = `<button class="icon-btn car-zoom-x" type="button" aria-label="Zavřít">✖</button>` +
+    (part ? carCard(c, { tiles: piecesTiles(piecesOf(c.id)) }) +
+      `<div class="car-part-bar"><span>🧩 Máš <b>${have} z 9</b> dílků. Chybí ${9 - have}.</span>` +
+      `<button class="btn btn-primary" type="button" data-play-for>🎯 Hrát o zbytek</button></div>` +
+      `<div class="car-part-modes" hidden><p>Vyber si hru. Když spočítáš všechno napoprvé, je auto celé tvoje!</p>` +
+      PLAY_FOR.map(m => `<button class="btn" type="button" data-play-mode="${m}">${esc(MODE_NAME[m])}</button>`).join('') + '</div>'
+      : carCard(c) + `<p class="credit">${carCredit(c)}</p>`);
+  el.addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    if (e.target.closest('[data-play-for]')) {
+      $('.car-part-bar', el).hidden = true; $('.car-part-modes', el).hidden = false; return;
+    }
+    const m = e.target.closest('[data-play-mode]');
+    if (m) { el.remove(); startGame(m.dataset.playMode, c.id); return; }
+    if (e.target.closest('.car-part-modes')) return;
+    el.remove();
+  });
   document.body.appendChild(el);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.car-zoom').forEach(x => x.remove()); });
@@ -2044,7 +2103,7 @@ document.addEventListener('keydown', e => {
 $('#btnQuit').onclick = () => {
   if (confirm('Opravdu skončit? Odměnu za tohle kolo nedostaneš.')) { stopTimer(); G = null; show('home'); }
 };
-$('#btnAgain').onclick = () => startGame(G ? G.mode : 'desitka');
+$('#btnAgain').onclick = () => startGame(G ? G.mode : 'desitka', G && G.target && S.partCars[G.target] ? G.target : null);
 $('#btnHome').onclick = () => show('home');
 $('#btnParent').onclick = () => openGate();
 $('#gateForm').onsubmit = submitGate;
