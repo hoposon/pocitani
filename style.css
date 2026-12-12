@@ -517,3 +517,8 @@ body.fx-shake { animation: shake .12s linear 5; }
 .order-card { background: var(--card); border-radius: 22px; padding: 18px 20px; max-width: 520px; width: 100%; box-shadow: var(--shadow); text-align: left; animation: car-zoom-in .25s ease-out; }
 .order-card h3 { margin: 0 0 10px; text-align: center; }
 .order-card .row-btns { justify-content: center; margin-top: 12px; }
+
+/* dnešní bonus */
+.mode { position: relative; }
+.mode-badge { position: absolute; top: 8px; right: 8px; background: #ff7b00; color: #fff; font-weight: 800; font-size: .8rem; padding: 3px 9px; border-radius: 999px; box-shadow: var(--shadow); }
+.day-bonus { margin: 12px auto 0; max-width: 520px; background: #fff3d6; border: 3px solid #ffb703; border-radius: 16px; padding: 10px 14px; font-size: 1.1rem; }

@@ -125,6 +125,7 @@
 
   function endTiles() {
     stopTiles();
+    notePlay(T.key);
     const r = setBest(T.key, T.score);
     $('#tilesBoard').hidden = true;
     $('#tilesMsg').textContent = '⏰ Čas!';
@@ -590,6 +591,7 @@
 
   function endShop() {
     stopPatience();
+    notePlay(P.key);
     if (owns('van')) P.cash += 10;
     if (S.settings.shopUpgrades) { S.shop.cash += P.cash; save(); }
     if (typeof syncSend === 'function' && kid()) syncSend(null);   // dárky (čas, dílky) ať vidí i rodiče

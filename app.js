@@ -190,6 +190,8 @@ function loadState() {
     puzzle: s.puzzle && s.puzzle.id ? { id: s.puzzle.id } : null,   // auto, na které jde Skládačka
     partCars: migratePartCars(s),                                    // rozdělaná auta: { id: [dílky 0–8] }
     riddles: s.riddles || [],
+    playLog: s.playLog || [],          // posledních pár her (klíče režimů a her)
+    dailyBonus: s.dailyBonus || null,  // { day, mode, left }: dnešní bonusová hra
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
     syncError: s.syncError || '',
@@ -714,6 +716,10 @@ function renderHome() {
   $('#homeCars').textContent = cars;
   $('#homeCarsWord').textContent = plural(cars, ['auto', 'auta', 'aut']);
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
+  $$('.mode-badge').forEach(x => x.remove());
+  const db = dailyBonus();
+  const tile = db.left > 0 && $(`.modes [data-mode="${db.mode}"]`);
+  if (tile) tile.insertAdjacentHTML('beforeend', `<span class="mode-badge">⭐ Dnes bonus 🧩 ${db.left}×</span>`);
   renderKidSwitch();
   renderPairBanner();
 }
@@ -1096,6 +1102,7 @@ let PW = null;
 function finishRound() {
   stopTimer();
   S.stats.rounds++;
+  notePlay(G.mode);
   G.compare = roundCompare();
   save();
   PW = { typed: [], tries: 0 };
@@ -1324,6 +1331,8 @@ function revealReward(got, max) {
     }
   }
 
+  if (!G.rewardLog) G.rewardLog = { sticker: '⭐ nálepka', picture: '🏎️ tajné auto', voucher: '🎟️ poukázka' }[type] || type;
+  html += dayBonusHtml(r);
   if (perfect) html = `<div class="perfect">🌟 Všechno napoprvé! Plná odměna! 🌟</div>` + html;
   if (could) html += `<div class="could">🤔 ${could}<br><span>Příště to zkus napoprvé! 💪</span></div>`;
   html += goalHtml(got, max);
@@ -1345,12 +1354,90 @@ function revealReward(got, max) {
   offerBonus();
 }
 
+/* ---------- co hraje: záznam her, dnešní bonus a nabídka jiné hry ----------
+   Každé dohrané kolo a hra (Desítky, Obchod…) se zapíše do dne (days[den].modes).
+   Dnešní bonus: jeden režim, který poslední týden hrál nejméně; za první BONUS_ROUNDS kola v něm je
+   dílek auta (nebo nálepka) navíc. Když hraje potřetí za sebou totéž, místo bonusového příkladu
+   se nabídne jiná hra. */
+const BONUS_MODES = ['desitka', 'addsub', 'mul', 'word', 'clock'];
+const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice' };
+const BONUS_ROUNDS = 2;
+const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || k;
+function notePlay(key) {
+  const d = today();
+  d.modes = d.modes || {};
+  d.modes[key] = (d.modes[key] || 0) + 1;
+  S.playLog = [...S.playLog, key].slice(-10);
+  save();
+}
+function weekPlays() {
+  const out = {};
+  for (let i = 0; i < 7; i++) {
+    const m = (S.days[dayKey(new Date(Date.now() - i * DAY))] || {}).modes || {};
+    for (const [k, n] of Object.entries(m)) out[k] = (out[k] || 0) + n;
+  }
+  return out;
+}
+function dailyBonus() {
+  const k = dayKey();
+  if (!S.dailyBonus || S.dailyBonus.day !== k) {
+    const w = weekPlays(), was = S.dailyBonus && S.dailyBonus.mode;
+    const cand = BONUS_MODES.filter(m => m !== was);
+    const min = Math.min(...cand.map(m => w[m] || 0));
+    S.dailyBonus = { day: k, mode: pick(cand.filter(m => (w[m] || 0) === min)), left: BONUS_ROUNDS };
+    save();
+  }
+  return S.dailyBonus;
+}
+/** Dílek auta (rozdělané auto má přednost), když už má všechna auta, nálepka. */
+function bonusGift(r) {
+  const rw = S.settings.rewards;
+  const free = CARS.filter(c => !S.cars[c.id]);
+  if ((rw.puzzle || rw.picture) && free.length) {
+    const id = Object.keys(S.partCars).find(x => free.some(c => c.id === x)) || (S.puzzle && free.some(c => c.id === S.puzzle.id) ? S.puzzle.id : pick(free).id);
+    const car = CARS.find(c => c.id === id);
+    const res = addPieces(car, 1);
+    return res.done ? `🏁 poslední dílek – ${esc(car.name)} je celé v garáži!` : `🧩 dílek auta ${esc(car.name)} (${res.have.length} z 9)`;
+  }
+  const { s } = giveSticker(r >= 0.8 ? 'rare' : 'common');
+  return `📒 nálepka ${s.emoji} ${esc(s.name)}`;
+}
+/** Po kole: dnešní bonus, pokud se hrál bonusový režim. */
+function dayBonusHtml(r) {
+  const db = dailyBonus();
+  if (G.mode !== db.mode || db.left <= 0 || G.target || r < 0.5) return '';
+  db.left--;
+  const txt = bonusGift(r);
+  G.rewardLog += ' + ⭐ bonus dne';
+  return `<div class="day-bonus">⭐ Dnešní bonus za ${esc(playName(db.mode))}: ${txt}${db.left ? `<br><small>Ještě ${db.left}× dnes.</small>` : ''}</div>`;
+}
+/** Hraje pořád totéž? Nabídni jinou hru (dnešní bonus, nebo co dlouho nehrál). */
+function suggestOther() {
+  const last = S.playLog.slice(-3);
+  if (last.length < 3 || last.some(k => k !== G.mode)) return false;
+  const db = dailyBonus(), w = weekPlays();
+  let to, why;
+  if (db.left > 0 && db.mode !== G.mode) { to = db.mode; why = 'dnes je tam bonus 🧩!'; }
+  else {
+    const all = [...BONUS_MODES, ...Object.keys(OTHER_GAMES)].filter(k => k !== G.mode);
+    const min = Math.min(...all.map(k => w[k] || 0));
+    to = pick(all.filter(k => (w[k] || 0) === min));
+    why = (w[to] || 0) ? 'dlouho jsi ji nehrál.' : 'tento týden jsi ji ještě nehrál.';
+  }
+  const box = $('#bonusOffer');
+  box.innerHTML = `<b>🎲 Hraješ pořád ${esc(playName(G.mode))}.</b><span>Zkus taky <b>${esc(playName(to))}</b> – ${why}</span>` +
+    `<button class="btn btn-primary" type="button" ${OTHER_GAMES[to] ? `data-play="${to}"` : `data-mode="${to}"`}>Zkusím ${esc(playName(to))} ➜</button>`;
+  box.hidden = false;
+  return true;
+}
+
 /* ---------- bonusový příklad po kole: těžší, bez časovače, odměna navíc ---------- */
 const bonusAmount = k => (k === 'money' ? S.settings.bonusMoney : S.settings.bonusSec);
 
 function offerBonus() {
   const box = $('#bonusOffer');
   box.hidden = true;
+  if (G.mode !== 'bonus' && !G.single && suggestOther()) return;
   if (!S.settings.bonus || G.mode === 'bonus' || Math.random() * 100 >= S.settings.bonusChance) return;
   const types = Object.keys(BANKS).filter(k => S.settings.rewards[k] && bonusAmount(k) > 0 && (!BANKS[k].time || timeLeftToday() >= bonusAmount(k)));
   if (!types.length) return;
@@ -1675,6 +1762,8 @@ function syncSummary() {
     ['Napoprvé', `${S.stats.tasks ? Math.round(100 * S.stats.first / S.stats.tasks) : 0} %`],
     ['Nálepek', `${Object.keys(S.stickers).length} z ${ALL_STICKERS.length}`],
     ['Aut v garáži', `${CARS.filter(c => S.cars[c.id]).length} z ${CARS.length}`],
+    ['Hrál posledních 7 dní', Object.entries(weekPlays()).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${playName(k)} ${n}×`).join(', ') || '–'],
+    ['Nehrál posledních 7 dní', [...BONUS_MODES, 'mix', 'bonus', ...Object.keys(OTHER_GAMES)].filter(k => !weekPlays()[k]).map(playName).join(', ') || '–'],
   ];
 }
 function syncSkills() {
