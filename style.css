@@ -521,6 +521,13 @@ body.fx-shake { animation: shake .12s linear 5; }
 /* dnešní bonus */
 .mode { position: relative; }
 .mode-badge { position: absolute; top: 8px; right: 8px; background: #ff7b00; color: #fff; font-weight: 800; font-size: .8rem; padding: 3px 9px; border-radius: 999px; box-shadow: var(--shadow); }
+.day-bonus-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; background: #fff3d6; border: 3px solid #ff7b00; border-radius: var(--radius); padding: 10px 14px; margin: 0 0 12px; font-size: 1.1rem; box-shadow: var(--shadow); }
+.day-bonus-bar[hidden] { display: none; }
+.day-bonus-bar small { font-size: .9rem; }
+.day-bonus-bar .btn { flex: none; }
+.mode.bonus-glow { outline: 3px solid #ff7b00; outline-offset: 2px; animation: bonusGlow 2s ease-in-out infinite; }
+@keyframes bonusGlow { 50% { box-shadow: 0 0 0 6px rgba(255, 123, 0, .25), var(--shadow); } }
+@media (prefers-reduced-motion: reduce) { .mode.bonus-glow { animation: none; } }
 .day-bonus { margin: 12px auto 0; max-width: 520px; background: #fff3d6; border: 3px solid #ffb703; border-radius: 16px; padding: 10px 14px; font-size: 1.1rem; }
 
 /* Autokvarteto */

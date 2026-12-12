@@ -717,9 +717,17 @@ function renderHome() {
   $('#homeCarsWord').textContent = plural(cars, ['auto', 'auta', 'aut']);
   $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
   $$('.mode-badge').forEach(x => x.remove());
+  $$('.mode.bonus-glow').forEach(x => x.classList.remove('bonus-glow'));
   const db = dailyBonus();
   const tile = db.left > 0 && $(`.modes [data-mode="${db.mode}"]`);
-  if (tile) tile.insertAdjacentHTML('beforeend', `<span class="mode-badge">⭐ Dnes bonus 🧩 ${db.left}×</span>`);
+  const bar = $('#dayBonusBar');
+  bar.hidden = !tile;
+  if (tile) {
+    tile.classList.add('bonus-glow');
+    tile.insertAdjacentHTML('beforeend', `<span class="mode-badge">⭐ Dnes bonus 🧩 ${db.left}×</span>`);
+    bar.innerHTML = `<span>⭐ <b>Dnešní bonus: ${esc(playName(db.mode))}</b><br><small>Za ${db.left === 1 ? 'další kolo' : `${db.left} kola`} dostaneš navíc dílek auta 🧩</small></span>` +
+      `<button class="btn btn-primary" type="button" data-mode="${db.mode}">Hrát ▶</button>`;
+  }
   renderKidSwitch();
   renderPairBanner();
 }
@@ -1378,13 +1386,23 @@ function weekPlays() {
   }
   return out;
 }
+/** Režimy, které už někdy dohrál: bonus ho vrací k zanedbaným hrám, ne k těm, na které ještě nemá. */
+function playedModes() {
+  const seen = new Set([...S.playLog, ...Object.keys(S.lastRound)]);
+  for (const d of Object.values(S.days)) for (const k of Object.keys(d.modes || {})) seen.add(k);
+  return BONUS_MODES.filter(m => seen.has(m));
+}
 function dailyBonus() {
   const k = dayKey();
-  if (!S.dailyBonus || S.dailyBonus.day !== k) {
-    const w = weekPlays(), was = S.dailyBonus && S.dailyBonus.mode;
-    const cand = BONUS_MODES.filter(m => m !== was);
+  if (!S.dailyBonus || S.dailyBonus.day !== k || !S.dailyBonus.mode) {
+    const w = weekPlays(), was = S.dailyBonus && S.dailyBonus.day !== k && S.dailyBonus.mode;
+    const known = playedModes();
+    let cand = known.filter(m => m !== was);
+    if (!cand.length) cand = known;
     const min = Math.min(...cand.map(m => w[m] || 0));
-    S.dailyBonus = { day: k, mode: pick(cand.filter(m => (w[m] || 0) === min)), left: BONUS_ROUNDS };
+    S.dailyBonus = cand.length
+      ? { day: k, mode: pick(cand.filter(m => (w[m] || 0) === min)), left: BONUS_ROUNDS }
+      : { day: k, mode: null, left: 0 };
     save();
   }
   return S.dailyBonus;

@@ -9,7 +9,8 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Úvodní obrazovka má sekce: **🔢 Počítání** (Přes desítku, Sčítání a odčítání, Malá násobilka, Míchanice),
   **🌍 Ze života** (Slovní úlohy, Hodiny) a **⭐ Navíc** (Bonusové příklady, Hry s čísly).
 - **Co hraje**: každé kolo i hra s čísly se zapíše do dne. Rodiče vidí, co hrál a co nehrál posledních 7 dní.
-  **Dnešní bonus**: jeden režim, který poslední týden hrál nejméně, má na úvodní obrazovce štítek; za první 2 kola
+  **Dnešní bonus**: jeden režim, který už někdy hrál, ale poslední týden nejméně (hry, které ještě nezkusil,
+  bonus nenabízí), má nahoře na úvodní obrazovce pruh s tlačítkem Hrát a jeho karta svítí; za první 2 kola
   v něm (aspoň na 50 %) je dílek auta navíc (když má všechna auta, nálepka). Když hraje potřetí za sebou totéž,
   místo bonusového příkladu se nabídne jiná hra (dnešní bonus, nebo co dlouho nehrál).
 - **Hodiny** jsou normální kolo (časový limit ×1,5, písmenka hesla, odměny). Úlohy míchají obě varianty
