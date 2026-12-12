@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-12T19:56">
+  <link rel="stylesheet" href="style.css?v=2026-12-12T19:58">
 </head>
 <body>
 
@@ -177,6 +177,10 @@
       <span class="mode-emoji">🧺</span><span class="mode-title">Tržnice</span>
       <span class="mode-sub">Kupuje se po kusech: 6 vajec po 4 Kč (násobilka)</span>
     </button>
+    <button class="mode" data-play="quartet">
+      <span class="mode-emoji">🏎️</span><span class="mode-title">Autokvarteto</span>
+      <span class="mode-sub" id="qtTileSub">Tvoje auta proti tabletu: kdo je rychlejší a o kolik?</span><span class="best" data-best="quartet"></span>
+    </button>
     <button class="mode" data-go="store" id="storeTile">
       <span class="mode-emoji">🏬</span><span class="mode-title">Můj obchod</span>
       <span class="mode-sub">Za tržbu kup nové zboží a vybavení</span><span class="best" id="storeCash"></span>
@@ -194,6 +198,27 @@
   <div class="msg" id="tilesMsg"></div>
   <div class="tiles-board" id="tilesBoard"></div>
   <div class="game-end" id="tilesEnd" hidden></div>
+</section>
+
+<section id="quartet" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="path" id="qtPath"></div>
+    <div class="score" id="qtScore"></div>
+  </header>
+  <div class="qt-cards" id="qtCards"></div>
+  <div class="msg" id="qtMsg"></div>
+  <div class="task qt-ask" id="qtAsk"></div>
+  <div class="keypad" id="qtKeypad" hidden>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="back" class="k-back" aria-label="Smazat">⌫</button>
+    <button data-k="0">0</button>
+    <button data-k="ok" class="k-ok">OK</button>
+  </div>
+  <p class="row-btns"><button class="btn btn-primary" id="qtNext" type="button" hidden>Další auto ➜</button></p>
+  <div class="game-end" id="qtEnd" hidden></div>
 </section>
 
 <section id="shop" class="screen" hidden>
@@ -311,14 +336,14 @@
   </div>
 </section>
 
-<script src="version.js?v=2026-12-12T19:56"></script>
-<script src="word-problems.js?v=2026-12-12T19:56"></script>
-<script src="problems.js?v=2026-12-12T19:56"></script>
-<script src="cars.js?v=2026-12-12T19:56"></script>
-<script src="shared.js?v=2026-12-12T19:56"></script>
-<script src="app.js?v=2026-12-12T19:56"></script>
-<script src="shop-items.js?v=2026-12-12T19:56"></script>
-<script src="clock.js?v=2026-12-12T19:56"></script>
-<script src="games.js?v=2026-12-12T19:56"></script>
+<script src="version.js?v=2026-12-12T19:58"></script>
+<script src="word-problems.js?v=2026-12-12T19:58"></script>
+<script src="problems.js?v=2026-12-12T19:58"></script>
+<script src="cars.js?v=2026-12-12T19:58"></script>
+<script src="shared.js?v=2026-12-12T19:58"></script>
+<script src="app.js?v=2026-12-12T19:58"></script>
+<script src="shop-items.js?v=2026-12-12T19:58"></script>
+<script src="clock.js?v=2026-12-12T19:58"></script>
+<script src="games.js?v=2026-12-12T19:58"></script>
 </body>
 </html>

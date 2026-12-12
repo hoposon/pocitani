@@ -70,6 +70,9 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
+  - **Autokvarteto**: auta z garáže (aspoň 3) proti náhodným autům tabletu, 8 kol. Vybere km/h nebo koně, vyšší
+    vyhrává; pak spočítá, o kolik (odčítání, 2 pokusy, pak postup doplňováním 525 → 530 → 600 → 610).
+    Rekord = rozdíly spočítané napoprvé.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:

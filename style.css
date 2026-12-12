@@ -522,3 +522,20 @@ body.fx-shake { animation: shake .12s linear 5; }
 .mode { position: relative; }
 .mode-badge { position: absolute; top: 8px; right: 8px; background: #ff7b00; color: #fff; font-weight: 800; font-size: .8rem; padding: 3px 9px; border-radius: 999px; box-shadow: var(--shadow); }
 .day-bonus { margin: 12px auto 0; max-width: 520px; background: #fff3d6; border: 3px solid #ffb703; border-radius: 16px; padding: 10px 14px; font-size: 1.1rem; }
+
+/* Autokvarteto */
+.qt-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 900px; margin: 6px auto; }
+.qt-cards .car-card { margin: 0; }
+.qt-who { margin: 2px 0 4px; font-weight: 800; text-align: center; }
+.qt-back .car-photo { display: grid; place-items: center; font-size: 3rem; background: repeating-linear-gradient(45deg, #8ecae6, #8ecae6 12px, #a9def9 12px, #a9def9 24px); }
+.qt-stats { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; margin-top: 4px; }
+.qt-stat { flex: 1 1 45%; font-size: 1.1rem; padding: 10px 8px; }
+.qt-val { flex: 1 1 45%; padding: 6px 8px; border-radius: 12px; background: #f1ead8; font-weight: 700; text-align: center; }
+.qt-val.chosen { background: #ffd166; outline: 3px solid #fb8500; }
+#quartet .qt-ask { display: block; text-align: center; }
+#quartet .qt-ask:empty { display: none; }
+.qt-verdict { font-size: 1.5rem; font-weight: 800; text-align: center; }
+#quartet .keypad { max-width: 360px; margin: 8px auto; }
+.mode:disabled { opacity: .55; }
+.qt-card .car-photo { aspect-ratio: auto; height: min(28vh, 220px); }
+.qt-card .car-info b { font-size: 1.05rem; }

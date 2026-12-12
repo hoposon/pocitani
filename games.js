@@ -32,6 +32,11 @@
     $('#storeTile').hidden = !S.settings.shopUpgrades;
     $('#storeCash').textContent = `V pokladně ${S.shop.cash} Kč · vybaveno ${S.shop.owned.length} z ${UPGRADES.length}`;
     $('#gamesOrder').innerHTML = orderBox();
+    const n = ownedCars().length, qt = $('[data-play="quartet"]');
+    qt.disabled = n < QT_MIN_CARS;
+    $('#qtTileSub').textContent = n < QT_MIN_CARS
+      ? `Potřebuješ aspoň ${QT_MIN_CARS} auta v garáži (máš ${n}).`
+      : 'Tvoje auta proti tabletu: kdo je rychlejší a o kolik?';
     showOrderNews();
   }
 
@@ -612,18 +617,144 @@
     if (!P.gone) confetti(80);
   }
 
+  /* ---------------- Autokvarteto ----------------
+     Hugo hraje s auty ze své garáže proti tabletu (ten má náhodná auta ze všech). Vybere vlastnost
+     (km/h nebo koně), vyšší číslo vyhrává kolo. Pak spočítá, o kolik je auto rychlejší / silnější
+     (odčítání, 2 pokusy, pak postup doplňováním). Rekord = počet správně spočítaných rozdílů. */
+  const QT_ROUNDS = 8, QT_MIN_CARS = 3;
+  const QT_STAT = { kmh: { icon: '🏁', unit: 'km/h', more: 'rychlejší' }, hp: { icon: '🐎', unit: 'koní', more: 'silnější' } };
+  let Q = null;
+  const ownedCars = () => CARS.filter(c => S.cars[c.id]);
+
+  function startQuartet() {
+    const mine = ownedCars();
+    if (mine.length < QT_MIN_CARS) return;
+    Q = { round: 0, me: 0, tab: 0, stars: 0, phase: 'pick', value: '', attempt: 1, deck: [] };
+    for (let i = 0; i < QT_ROUNDS; i++) Q.deck.push(pick(mine));
+    show('quartet');
+    $('#qtEnd').hidden = true;
+    qtDeal();
+  }
+  function qtDeal() {
+    Q.my = Q.deck[Q.round];
+    Q.op = pick(CARS.filter(c => c.id !== Q.my.id));
+    Q.phase = 'pick'; Q.stat = null; Q.value = ''; Q.attempt = 1;
+    $('#qtMsg').className = 'msg'; $('#qtMsg').textContent = 'Vyber, čím chceš vyhrát: rychlostí, nebo silou?';
+    qtRender();
+  }
+  const qtCard = (c, mine) => {
+    const t = TIER[c.tier];
+    const stat = k => {
+      const s = QT_STAT[k];
+      const cls = Q.stat === k ? ' chosen' : '';
+      return mine && Q.phase === 'pick'
+        ? `<button class="btn qt-stat" type="button" data-qt-stat="${k}">${s.icon} ${c[k]} ${s.unit}</button>`
+        : `<span class="qt-val${cls}">${s.icon} ${c[k]} ${s.unit}</span>`;
+    };
+    return `<div class="car-card ${c.tier} qt-card"><div class="car-photo" style="background-image:url('${c.img}')"></div>
+      <div class="car-info"><b>${esc(c.name)}</b><span class="tier-badge">${t.icon} ${t.label}</span>
+      <div class="qt-stats">${stat('kmh')}${stat('hp')}</div></div></div>`;
+  };
+  function qtRender() {
+    $('#qtScore').textContent = `🧒 ${Q.me} : ${Q.tab} 📱 · ⭐ ${Q.stars}`;
+    $('#qtPath').innerHTML = Q.deck.map((_, i) => `<span class="step${i < Q.round ? ' s2' : i === Q.round ? ' cur' : ''}">${i + 1}</span>`).join('');
+    const back = '<div class="car-card qt-card qt-back"><div class="car-photo">📱❓</div><div class="car-info"><b>Auto tabletu</b></div></div>';
+    $('#qtCards').innerHTML = `<div><p class="qt-who">🧒 Tvoje auto</p>${qtCard(Q.my, true)}</div>` +
+      `<div><p class="qt-who">📱 Tablet</p>${Q.phase === 'pick' ? back : qtCard(Q.op, false)}</div>`;
+    const ask = $('#qtAsk');
+    if (Q.phase === 'diff') {
+      const s = QT_STAT[Q.stat], a = Q.my[Q.stat], b = Q.op[Q.stat];
+      const [hi, lo] = a > b ? [a, b] : [b, a];
+      ask.innerHTML = `<p class="shop-ask">O kolik ${s.unit === 'km/h' ? 'km/h' : 'koní'} je ${a > b ? 'tvoje auto' : 'auto tabletu'} ${s.more}?</p>` +
+        `<span class="n">${hi}</span><span class="op">−</span><span class="n">${lo}</span><span class="op">=</span><span class="box active">${esc(Q.value)}</span>`;
+    } else ask.innerHTML = '';
+    $('#qtKeypad').hidden = Q.phase !== 'diff';
+    $('#qtNext').hidden = Q.phase !== 'done';
+  }
+  function qtPick(k) {
+    if (!Q || Q.phase !== 'pick') return;
+    Q.stat = k;
+    const a = Q.my[k], b = Q.op[k], s = QT_STAT[k];
+    const msg = $('#qtMsg');
+    if (a === b) {
+      Q.phase = 'done'; msg.className = 'msg'; msg.textContent = `Stejně: ${a} ${s.unit}. Remíza, nikdo nebere bod.`;
+    } else {
+      if (a > b) { Q.me++; msg.className = 'msg good'; msg.textContent = `🎉 Vyhrál jsi! Tvoje auto je ${s.more}.`; SFX.ok(); }
+      else { Q.tab++; msg.className = 'msg bad'; msg.textContent = `📱 Tablet vyhrál, jeho auto je ${s.more}.`; SFX.wrong(); }
+      Q.phase = 'diff';
+    }
+    qtRender();
+  }
+  /** Rozdíl doplňováním: 525 → 530 → 600 → 610, to je 5 + 70 + 10 = 85. */
+  function diffHow(hi, lo) {
+    const stops = [lo];
+    let at = lo;
+    if (at % 10 && at + (10 - at % 10) <= hi) { at += 10 - at % 10; stops.push(at); }
+    if (at % 100 && at + (100 - at % 100) <= hi) { at += 100 - at % 100; stops.push(at); }
+    const hundreds = Math.floor((hi - at) / 100) * 100;
+    if (hundreds && at + hundreds < hi) { at += hundreds; stops.push(at); }
+    if (at < hi) stops.push(hi);
+    const parts = stops.slice(1).map((x, i) => x - stops[i]);
+    return `Doplň od ${lo} do ${hi}: ${stops.join(' → ')}, to je ${parts.length > 1 ? `${parts.join(' + ')} = ` : ''}<b>${hi - lo}</b>.`;
+  }
+  function qtKey(k) {
+    if (!Q || Q.phase !== 'diff' || $('#quartet').hidden) return;
+    if (/^\d$/.test(k)) { if (Q.value.length < 4) Q.value = Q.value === '0' ? k : Q.value + k; SFX.tap(); }
+    else if (k === 'back') Q.value = Q.value.slice(0, -1);
+    else if (k === 'ok' && Q.value) { qtCheck(); return; }
+    qtRender();
+  }
+  function qtCheck() {
+    const a = Q.my[Q.stat], b = Q.op[Q.stat], hi = Math.max(a, b), lo = Math.min(a, b);
+    const msg = $('#qtMsg');
+    if (parseInt(Q.value, 10) === hi - lo) {
+      if (Q.attempt === 1) Q.stars++;
+      msg.className = 'msg good'; msg.innerHTML = `✓ Správně, o <b>${hi - lo}</b>!${Q.attempt === 1 ? ' ⭐' : ''}`;
+      SFX.ok(); Q.phase = 'done';
+    } else if (Q.attempt === 1) {
+      Q.attempt = 2; Q.value = '';
+      msg.className = 'msg bad'; msg.textContent = 'To nesedí, zkus to ještě jednou. 💡 Doplňuj od menšího čísla k většímu.';
+      SFX.wrong();
+    } else {
+      msg.className = 'msg bad'; msg.innerHTML = diffHow(hi, lo);
+      SFX.fail(); Q.phase = 'done';
+    }
+    qtRender();
+  }
+  function qtNext() {
+    if (!Q || Q.phase !== 'done') return;
+    Q.round++;
+    if (Q.round < QT_ROUNDS) { qtDeal(); return; }
+    Q.phase = 'end';
+    notePlay('quartet');
+    const r = setBest('quartet', Q.stars);
+    $('#qtCards').innerHTML = ''; $('#qtAsk').innerHTML = ''; $('#qtKeypad').hidden = true; $('#qtNext').hidden = true;
+    $('#qtMsg').className = 'msg'; $('#qtMsg').textContent = '';
+    const verdict = Q.me > Q.tab ? `🏆 Vyhrál jsi ${Q.me} : ${Q.tab}!` : Q.me < Q.tab ? `📱 Tablet vyhrál ${Q.tab} : ${Q.me}. Příště ho porazíš!` : `🤝 Remíza ${Q.me} : ${Q.tab}.`;
+    $('#qtEnd').innerHTML = `<p class="qt-verdict">${verdict}</p>` + endHtml(Q.stars, plural(Q.stars, ['rozdíl', 'rozdíly', 'rozdílů']) + ' napoprvé', 'quartet', r, QT_ROUNDS);
+    $('#qtEnd').hidden = false;
+    SFX.reward();
+    if (Q.me > Q.tab) confetti(80);
+    qtRender();
+  }
+
   /* ---------------- události ---------------- */
   document.addEventListener('click', e => {
     const play = e.target.closest('[data-play], [data-again]');
     if (play) {
       const key = play.dataset.play || play.dataset.again;
-      if (key.startsWith('tiles')) startTiles(key); else startShop(key);
+      if (key.startsWith('tiles')) startTiles(key); else if (key === 'quartet') startQuartet(); else startShop(key);
       return;
     }
     const t = e.target.closest('[data-tile]');
     if (t) { tapTile(+t.dataset.tile); return; }
     const k = e.target.closest('#shopKeypad [data-k]');
     if (k) { shopKey(k.dataset.k); return; }
+    const qk = e.target.closest('#qtKeypad [data-k]');
+    if (qk) { qtKey(qk.dataset.k); return; }
+    const qs = e.target.closest('[data-qt-stat]');
+    if (qs) { qtPick(qs.dataset.qtStat); return; }
+    if (e.target.closest('#qtNext')) { qtNext(); return; }
     if (e.target.closest('[data-win-close]')) { closeWin(); return; }
     if (e.target.closest('[data-order-seen]')) {
       if (S.shop.order) { S.shop.order.seen = true; save(); }
@@ -653,6 +784,12 @@
     if (d) demo(d.dataset.demo);
   });
   document.addEventListener('keydown', e => {
+    if (!$('#quartet').hidden && !e.target.matches('input, textarea, select')) {
+      if (/^\d$/.test(e.key)) qtKey(e.key);
+      else if (e.key === 'Backspace') qtKey('back');
+      else if (e.key === 'Enter') { e.preventDefault(); if (Q && Q.phase === 'done') qtNext(); else qtKey('ok'); }
+      return;
+    }
     if ($('#shop').hidden || e.target.matches('input, textarea, select')) return;
     if (winOpen()) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWin(); } return; }
     if ($('#orderModal') && !$('#orderModal').hidden) return;
