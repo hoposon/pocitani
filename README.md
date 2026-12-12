@@ -71,9 +71,15 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
     - **vracení mincemi** (1–50 Kč) místo psaní čísla, pochvala za nejmenší počet mincí (obchod nepočítá hvězdičky ani rekord),
     - **Můj obchod**: tržba jde do pokladny obchodu, za ni se kupuje zboží, vybavení, atrakce a vzácní zákazníci
-      (47 věcí od 30 do 20 000 Kč, katalog a efekty v [shop-items.js](shop-items.js)). Každá věc něco předvede hned
+      (67 věcí od 30 do 40 000 Kč, katalog a efekty v [shop-items.js](shop-items.js)). Každá věc něco předvede hned
       po koupi a znovu tlačítkem „▶ Ukázat“; dražší mají i herní účinek (rozvoz +10 Kč, helikoptéra = 6. zákazník,
-      jednorožec = dvojnásobné dýško, král / dinosaurus / mimozemšťan / drak dají něco navíc),
+      jednorožec = dvojnásobné dýško, vzácní hosté dají peníze navíc nebo dárek),
+    - **zakázky**: postava chce víc kusů dvou věcí (3 × lízátko, 2 × dort) za odměnu. Nová zakázka se nejdřív ukáže
+      ke klidnému přečtení, pak zůstane nahoře v Hrách s čísly a v obchodě. Chybějící zboží je označené (cíl, na co
+      šetřit). Když má všechno zboží, přijde zákazník se zakázkou ve Velkém obchodě nebo Tržnici; karta se dá přijmout
+      nebo odmítnout a časovače do té doby stojí. Spočítá oba součiny, součet a vrácení.
+    - **dárky** (zakázky a vzácní hosté): 🧩 dílek auta (nejvýš 1 denně), 30 s YouTube / hraní (do denního stropu),
+      nálepka; nejvýš 3 dárky denně, pak peníze do pokladny obchodu,
     - **trpělivost zákazníků**: ubývá jim čas, kdo se nedočká, odejde bez nákupu (výchozí vypnuto).
     - **dýško**: při vracení běží časovač (15 s, ve Velkém obchodě a Tržnici 20 s); kdo stihne
       a nepotřebuje ukázat řešení, dostane do kasy 2 Kč (5 Kč).

@@ -31,6 +31,8 @@
     $$('[data-best]').forEach(el => { const b = best(el.dataset.best); el.textContent = b ? `🏆 rekord ${b}` : ''; });
     $('#storeTile').hidden = !S.settings.shopUpgrades;
     $('#storeCash').textContent = `V pokladně ${S.shop.cash} Kč · vybaveno ${S.shop.owned.length} z ${UPGRADES.length}`;
+    $('#gamesOrder').innerHTML = orderBox();
+    showOrderNews();
   }
 
   /* ---------------- Desítky / Stovky ---------------- */
@@ -152,8 +154,10 @@
   function renderStore(msg = '') {
     $('#storeCashBig').textContent = `${S.shop.cash} Kč`;
     $('#storeMsg').innerHTML = msg;
+    showOrderNews();
     const nextU = UPGRADES.filter(u => !S.shop.owned.includes(u.id)).sort((x, y) => x.price - y.price)[0];
-    $('#storeList').innerHTML = (nextU && S.shop.cash < nextU.price
+    const need = S.shop.order ? missingPacks(S.shop.order).map(u => u.id) : [];
+    $('#storeList').innerHTML = orderBox() + (nextU && S.shop.cash < nextU.price
       ? `<p class="store-next">Do další věci (${nextU.icon} ${esc(nextU.name)}) ti chybí <b>${nextU.price - S.shop.cash} Kč</b>.</p>` : '')
       + KINDS.map(([kind, title]) => {
         const list = UPGRADES.filter(u => u.kind === kind).sort((x, y) => x.price - y.price);
@@ -161,7 +165,7 @@
         return `<h3 class="store-h">${title} <small>${have} z ${list.length}</small></h3>` + list.map(u => {
           const own = S.shop.owned.includes(u.id), can = S.shop.cash >= u.price;
           const what = u.items ? `${u.items.map(i => i[0]).join(' ')}` : esc(u.note || '');
-          return `<div class="store-item ${own ? 'have' : ''}"><span class="ico">${u.icon}</span>
+          return `<div class="store-item ${own ? 'have' : ''} ${need.includes(u.id) ? 'need' : ''}"><span class="ico">${u.icon}</span>
             <div><b>${esc(u.name)}</b><small>${what}</small></div>
             ${own ? `<button class="btn small" type="button" data-demo="${u.id}">▶ Ukázat</button>`
               : `<button class="btn small ${can ? 'btn-primary' : ''}" type="button" data-buy="${u.id}" ${can ? '' : 'disabled'}>${u.price} Kč</button>`}</div>`;
@@ -182,6 +186,112 @@
   function demo(id) {
     const u = UPGRADES.find(x => x.id === id);
     if (u && S.shop.owned.includes(id)) u.fx();
+  }
+
+  /* ---------------- Zakázky a dárky ----------------
+     Zakázka: postava chce víc kusů dvou věcí. Jedno zboží Hugo má, druhé často ještě ne (cíl, na co šetřit).
+     Když má všechno zboží, přijde zakázkový zákazník ve Velkém obchodě nebo na Tržnici: nejdřív karta
+     k přečtení (časovače stojí), přijmout / odmítnout, pak součiny, součet a vrácení. Odměna je dárek.
+     Dárky (zakázky i vzácní hosté): 🧩 dílek auta (nejvýš 1 denně), 30 s YouTube / hraní (do denního
+     stropu), nálepka; celkem nejvýš GIFTS_PER_DAY denně, jinak peníze do pokladny obchodu. */
+  const ORDER_WHO = [['👸', 'Princezna'], ['🧙', 'Čaroděj'], ['🧑‍🍳', 'Kuchař'], ['🤡', 'Klaun'], ['🧝', 'Elf'],
+    ['🥷', 'Nindža'], ['🎅', 'Mikuláš'], ['🧛', 'Drákula'], ['🦸', 'Superhrdina'], ['🐻', 'Medvěd']];
+  const GIFTS_PER_DAY = 3, ORDER_CASH = 30;
+  const BASE_PACK = { id: 'base', items: BASE_ITEMS };
+  const hasPack = id => id === 'base' || owns(id);
+  const ordersOn = () => !!S.settings.shopUpgrades;
+
+  function giftState() {
+    const k = dayKey(new Date());
+    if (!S.shop.gifts || S.shop.gifts.day !== k) S.shop.gifts = { day: k, n: 0, car: 0 };
+    return S.shop.gifts;
+  }
+  function giftOptions() {
+    const g = giftState(), rw = S.settings.rewards || {}, o = [];
+    if (g.n >= GIFTS_PER_DAY) return o;
+    if (!g.car && (rw.puzzle || rw.picture) && CARS.some(c => !S.cars[c.id])) o.push('car');
+    if (rw.video && S.settings.videoSec > 0 && timeLeftToday() >= 30) o.push('video');
+    if (rw.game && S.settings.gameSec > 0 && timeLeftToday() >= 30) o.push('game');
+    if (rw.sticker) o.push('sticker');
+    return o;
+  }
+  const GIFT_LABEL = { car: '🧩 dílek auta', video: '📺 30 s YouTube', game: '🎮 30 s hraní na tabletu', sticker: '📒 nálepka', cash: `💰 ${ORDER_CASH} Kč do pokladny` };
+  /** Dá dárek; vrátí text pro pochvalu, nebo null, když dnes už nejde. */
+  function giveGift(type) {
+    if (!giftOptions().includes(type)) return null;
+    const g = giftState();
+    let txt;
+    if (type === 'car') {
+      const id = Object.keys(S.partCars).find(x => !S.cars[x] && CARS.some(c => c.id === x))
+        || (S.puzzle && !S.cars[S.puzzle.id] ? S.puzzle.id : pick(CARS.filter(c => !S.cars[c.id])).id);
+      const car = CARS.find(c => c.id === id);
+      const r = addPieces(car, 1);
+      g.car++;
+      txt = r.done ? `🏁 Poslední dílek! ${car.name} je celé v garáži!` : `🧩 dílek auta ${car.name} (${r.have.length} z 9)`;
+    } else if (type === 'video' || type === 'game') {
+      const t = takeTime(30);
+      if (!t) return null;
+      S[type] += t; S[type + 'Total'] += t;
+      txt = type === 'video' ? `📺 ${t} s YouTube` : `🎮 ${t} s hraní na tabletu`;
+    } else {
+      const { s } = giveSticker(Math.random() < 0.25 ? 'rare' : 'common');
+      txt = `📒 nálepka ${s.emoji} ${s.name}`;
+    }
+    g.n++;
+    save();
+    return txt;
+  }
+
+  function newOrder() {
+    const goods = UPGRADES.filter(u => u.kind === 'goods');
+    const own = [BASE_PACK, ...goods.filter(u => owns(u.id))];
+    const not = goods.filter(u => !owns(u.id)).sort((a, b) => a.price - b.price).slice(0, 3);
+    const a = pick(own);
+    const b = not.length && Math.random() < 0.6 ? pick(not) : pick(own.filter(u => u !== a));
+    let lines, total;
+    do {
+      lines = [a, b].map(u => { const [e, name] = pick(u.items); return { e, name, pack: u.id, qty: rnd(2, 5), unit: rnd(2, 9) }; });
+      total = lines.reduce((s, x) => s + x.qty * x.unit, 0);
+    } while (total > 95 || total < 15);
+    const [who, whoName] = pick(ORDER_WHO);
+    const opts = giftOptions();
+    return { who, whoName, lines, reward: opts.length ? pick(opts) : 'cash', seen: false, at: Date.now() };
+  }
+  function ensureOrder() {
+    if (!ordersOn() || S.shop.order) return S.shop.order || null;
+    S.shop.order = newOrder();
+    save();
+    return S.shop.order;
+  }
+  const missingPacks = o => [...new Set(o.lines.map(x => x.pack))].filter(id => !hasPack(id)).map(id => UPGRADES.find(u => u.id === id)).filter(Boolean);
+  const orderReady = o => o && !missingPacks(o).length;
+  function orderHtml(o, status = true) {
+    const miss = missingPacks(o);
+    return `<div class="order-head"><span class="order-who">${o.who}</span><div><b>${esc(o.whoName)}</b> má zakázku:` +
+      `<ul class="order-lines">${o.lines.map(x => `<li><span>${x.e.repeat(Math.min(x.qty, 5))}</span> ${x.qty} × ${esc(x.name)}</li>`).join('')}</ul></div></div>` +
+      `<p class="order-reward">🎁 Odměna: <b>${GIFT_LABEL[o.reward] || GIFT_LABEL.cash}</b></p>` +
+      (!status ? '' : miss.length
+        ? `<p class="order-status miss">🔒 Ještě nemáš zboží: ${miss.map(u => `<b>${u.icon} ${esc(u.name)}</b> (${u.price} Kč)`).join(', ')}. Kup ho v obchodě s vybavením.</p>`
+        : '<p class="order-status ok">✅ Zboží máš! Zákazník přijde ve <b>Velkém obchodě</b> nebo na <b>Tržnici</b>.</p>');
+  }
+  /** Karta přes obrazovku: nová zakázka k přečtení, nebo zakázkový zákazník ve hře. */
+  function orderModal(o, game) {
+    let el = $('#orderModal');
+    if (!el) { el = document.createElement('div'); el.id = 'orderModal'; el.className = 'order-modal'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="order-card"><h3>${game ? '📋 Přišel zákazník se zakázkou!' : '📋 Nová zakázka!'}</h3>${orderHtml(o, !game)}
+      <div class="row-btns">${game
+        ? '<button class="btn" type="button" data-order-decline>Odmítnout ✗</button><button class="btn btn-primary" type="button" data-order-accept>Přijmout, jdu na to ✓</button>'
+        : '<button class="btn btn-primary" type="button" data-order-seen>Přečteno 👍</button>'}</div></div>`;
+    el.hidden = false;
+  }
+  const hideOrderModal = () => { const el = $('#orderModal'); if (el) el.hidden = true; };
+  function showOrderNews() {
+    const o = ensureOrder();
+    if (o && !o.seen) orderModal(o, false);
+  }
+  function orderBox() {
+    const o = ensureOrder();
+    return o ? `<div class="order-box">${orderHtml(o)}</div>` : '';
   }
 
   /* ---------------- Obchod: hra ---------------- */
@@ -218,7 +328,7 @@
     const notes = big ? [50, 100] : [10, 20];
     let paid = notes.find(x => x >= total);
     if (paid === total) paid = notes[notes.length - 1];
-    const steps = (items[0].qty > 1 ? ['mul'] : []).concat(items.length > 1 ? ['sum'] : [], ['change']);
+    const steps = (items[0].qty > 1 ? ['mul:0'] : []).concat(items.length > 1 ? ['sum'] : [], ['change']);
     const guests = UPGRADES.filter(u => u.kind === 'guest' && owns(u.id));
     const guest = guests.length && Math.random() < 0.2 ? pick(guests) : null;
     return { who: guest ? guest.who : pick(PEOPLE), guest, items, total, paid, steps, served: true };
@@ -226,6 +336,7 @@
 
   function startShop(key) {
     stopPatience();
+    hideOrderModal();
     hideWin();
     const market = key === 'shopmul', big = key === 'shop100' || market, set = S.settings;
     P = {
@@ -237,6 +348,9 @@
       const c = makeCustomer(big, market);
       P.customers.push(c);
     }
+    // zakázka: když má všechno zboží, přijde zakázkový zákazník místo jednoho běžného
+    const o = big && ensureOrder();
+    if (orderReady(o)) P.customers[rnd(0, P.customers.length - 1)] = orderCustomer(o);
     show('shop');
     $('#shop').classList.toggle('royal', owns('castle'));
     $('#shopEnd').hidden = true;
@@ -246,7 +360,15 @@
 
   const curC = () => P.customers[P.idx];
   const curStep = () => curC().steps[P.step];
-  const answer = () => ({ mul: curC().items[0].price, sum: curC().total }[curStep()] ?? curC().paid - curC().total);
+  const mulIdx = () => (curStep().startsWith('mul') ? +curStep().split(':')[1] : -1);
+  const answer = () => (mulIdx() >= 0 ? curC().items[mulIdx()].price : curStep() === 'sum' ? curC().total : curC().paid - curC().total);
+  /** Zakázkový zákazník: každá řádka je součin, pak součet a vrácení. */
+  function orderCustomer(o) {
+    const items = o.lines.map(x => ({ e: x.e, name: x.name, qty: x.qty, unit: x.unit, price: x.qty * x.unit }));
+    const total = items.reduce((s, x) => s + x.price, 0);
+    const paid = total < 50 ? 50 : 100;
+    return { who: o.who, order: o, items, total, paid, steps: [...items.map((_, i) => `mul:${i}`), 'sum', 'change'], served: true };
+  }
   const coinMode = () => P.coins && curStep() === 'change';
   const coinSet = () => (P.big ? COINS.big : COINS.small);
   const given = () => P.given.reduce((a, b) => a + b, 0);
@@ -261,6 +383,8 @@
       if (!P.timer) P.timer = setInterval(tickPatience, 100);
     }
     renderShop();
+    // zakázka: nejdřív karta k přečtení, časovače stojí (P.busy), dokud ji nepřijme nebo neodmítne
+    if (curC().order && !curC().accepted) { P.busy = true; orderModal(curC().order, true); SFX.reward(); }
   }
 
   function stopPatience() { if (P && P.timer) { clearInterval(P.timer); P.timer = null; } }
@@ -319,14 +443,15 @@
     $('#shopCustomer').innerHTML = `${sign}<span class="who">${c.who}${P.queue ? '<small id="shopMood"></small>' : ''}</span>
       <span class="cash">🏪 V kase: <b>${P.cash} Kč</b>${decor ? `<br><span class="decor">${decor}</span>` : ''}</span>
       ${P.tip ? '<span class="tip" id="shopTip"><span></span><span class="patience"><span></span></span></span>' : ''}`;
-    const mulOpen = curStep() === 'mul';
+    const mulOpen = mulIdx() >= 0;
+    const lineDone = i => { const k = c.steps.indexOf(`mul:${i}`); return k < 0 || k < P.step; };
     $('#shopItems').innerHTML = c.items.map((x, i) => x.qty > 1
-      ? `<div class="item multi"><span class="many">${`<i>${x.e}</i>`.repeat(x.qty)}</span><small>${x.qty} × ${esc(x.name)}</small><b>${x.qty} × ${x.unit} Kč${i === 0 && !mulOpen ? ` = ${x.price} Kč` : ''}</b></div>`
+      ? `<div class="item multi"><span class="many">${`<i>${x.e}</i>`.repeat(x.qty)}</span><small>${x.qty} × ${esc(x.name)}</small><b>${x.qty} × ${x.unit} Kč${lineDone(i) ? ` = ${x.price} Kč` : ''}</b></div>`
       : `<div class="item"><span>${x.e}</span><small>${esc(x.name)}</small><b>${x.price} Kč</b></div>`).join('');
     const box = `<span class="box active">${esc(P.value)}</span>`;
     const n = v => `<span class="n">${v}</span>`, op = v => `<span class="op">${v}</span>`;
     if (mulOpen) {
-      const x = c.items[0];
+      const x = c.items[mulIdx()];
       $('#shopQ').innerHTML = `<p class="shop-ask">${esc(x.name[0].toUpperCase() + x.name.slice(1))} stojí <b>${x.unit} Kč</b>. Zákazník chce <b>${x.qty} ${plural(x.qty, ['kus', 'kusy', 'kusů'])}</b>. Kolik za ně zaplatí?</p>${n(x.qty)}${op('×')}${n(x.unit)}${op('=')}${box}`;
     } else if (curStep() === 'sum') {
       $('#shopQ').innerHTML = `<p class="shop-ask">Kolik to stojí dohromady?</p>${c.items.map(x => n(x.price)).join(op('+'))}${op('=')}${box}`;
@@ -387,8 +512,16 @@
         chips.push(`🪙 Dýško ${c.tip} Kč do kasy!${owns('unicorn') ? ' 🦄' : ''}`);
       }
       if (done && c.guest) {
-        c.gift = c.guest.gift;
-        chips.push(`${c.who} ti dal ${c.gift} Kč navíc!`);
+        const opts = giftOptions();
+        const txt = opts.length && Math.random() < 0.5 ? giveGift(pick(opts)) : null;
+        if (txt) chips.push(`${c.who} ti nechal dárek: ${txt}`);
+        else { c.gift = c.guest.gift; chips.push(`${c.who} ti dal ${c.gift} Kč navíc!`); }
+      }
+      if (done && c.order) {
+        const txt = giveGift(c.order.reward);
+        if (!txt) c.gift = (c.gift || 0) + ORDER_CASH;
+        chips.push(`📋 Zakázka splněna! ${txt || GIFT_LABEL.cash}`);
+        S.shop.order = null; S.shop.ordersDone = (S.shop.ordersDone || 0) + 1; save();
       }
       if (done) fire('served');
       SFX.ok();
@@ -401,7 +534,7 @@
       if (c.tip || c.gift) SFX.reward();
       // pochvala po obsloužení zůstane, dokud ji Hugo sám nezavře
       P.busy = true;
-      showWin(pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']), `${c.who} Děkuju!`, chips);
+      showWin(pick(['Výborně!', 'Paráda!', 'Super prodavač!', 'Skvělá práce!']), `${c.who} ${c.order ? 'Děkuju za zakázku!' : 'Děkuju!'}`, chips);
     } else if (P.attempt === 1) {
       P.attempt = 2; P.value = '';
       msg.className = 'msg bad';
@@ -414,8 +547,8 @@
       P.tipLeft = 0;
       if (P.tip) renderTip();
       msg.className = 'msg bad';
-      const x = c.items[0];
-      msg.innerHTML = curStep() === 'mul'
+      const x = c.items[Math.max(0, mulIdx())];
+      msg.innerHTML = mulIdx() >= 0
         ? (x.qty <= 5
           ? `${x.qty} × ${x.unit} = ${Array(x.qty).fill(x.unit).join(' + ')} = <b>${x.price} Kč</b>.`
           : `${x.qty} × ${x.unit}: 5 × ${x.unit} = ${5 * x.unit} a ${x.qty - 5} × ${x.unit} = ${(x.qty - 5) * x.unit}, dohromady <b>${x.price} Kč</b>.`)
@@ -459,6 +592,7 @@
     stopPatience();
     if (owns('van')) P.cash += 10;
     if (S.settings.shopUpgrades) { S.shop.cash += P.cash; save(); }
+    if (typeof syncSend === 'function' && kid()) syncSend(null);   // dárky (čas, dílky) ať vidí i rodiče
     setTimeout(() => { fire('end'); if (!P.gone) setTimeout(() => fire('perfect'), 1500); }, 600);
     $('#shopKeypad').hidden = false;
     $('#shopKeypad').classList.add('disabled');
@@ -489,6 +623,20 @@
     const k = e.target.closest('#shopKeypad [data-k]');
     if (k) { shopKey(k.dataset.k); return; }
     if (e.target.closest('[data-win-close]')) { closeWin(); return; }
+    if (e.target.closest('[data-order-seen]')) {
+      if (S.shop.order) { S.shop.order.seen = true; save(); }
+      hideOrderModal(); return;
+    }
+    if (e.target.closest('[data-order-accept]') && P && curC() && curC().order) {
+      curC().accepted = true; S.shop.order.seen = true; hideOrderModal();
+      P.busy = false; P.lastTick = performance.now(); renderShop(); return;
+    }
+    if (e.target.closest('[data-order-decline]') && P && curC() && curC().order) {
+      S.shop.order = null; save(); hideOrderModal();
+      P.customers.splice(P.idx, 1); P.busy = false;
+      if (P.idx < P.customers.length) arrive(); else endShop();
+      return;
+    }
     if (P && !P.busy && !$('#shop').hidden) {
       const give = e.target.closest('[data-give]');
       if (give) { if (P.given.length < 15) { P.given.push(+give.dataset.give); P.given.sort((a, b) => b - a); SFX.tap(); } renderShop(); return; }
@@ -505,6 +653,7 @@
   document.addEventListener('keydown', e => {
     if ($('#shop').hidden || e.target.matches('input, textarea, select')) return;
     if (winOpen()) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWin(); } return; }
+    if ($('#orderModal') && !$('#orderModal').hidden) return;
     if (/^\d$/.test(e.key)) shopKey(e.key);
     else if (e.key === 'Backspace') shopKey('back');
     else if (e.key === 'Enter') { e.preventDefault(); shopKey('ok'); }
