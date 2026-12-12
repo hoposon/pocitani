@@ -30,7 +30,7 @@ const shortTime = v => { const m = Math.floor(v / 60), r = v % 60; return m ? `$
 
 /** Odměny, které se sčítají na konto: peníze (Kč) a čas (vteřiny). */
 const BANKS = {
-  money: { icon: '🪙', max: 'moneyMax', step: 1, fmt: n => `${n} Kč`, short: n => `${n} Kč`, what: '', where: 'V pokladničce máš teď' },
+  money: { icon: '🪙', max: 'moneyMax', step: 0.1, fmt: fmtKc, short: fmtKc, what: '', where: 'V pokladničce máš teď' },
   video: { icon: '📺', max: 'videoSec', step: 5, fmt: fmtTime, short: shortTime, what: ' YouTube', where: 'Na kontě videí máš teď', time: true },
   game: { icon: '🎮', max: 'gameSec', step: 5, fmt: fmtTime, short: shortTime, what: ' hraní na tabletu', where: 'Na kontě hraní máš teď', time: true },
 };
@@ -704,7 +704,7 @@ function show(id) {
 
 function renderHome() {
   $('#kidName').textContent = S.settings.name || 'Hugo';
-  $('#homeMoney').textContent = S.money;
+  $('#homeMoney').textContent = kcNum(S.money);
   $('#homeVideo').textContent = shortTime(S.video);
   $('#homeGame').textContent = shortTime(S.game);
   renderStreak();
@@ -1243,12 +1243,12 @@ function revealReward(got, max) {
     const b = BANKS[type];
     const mx = S.settings[b.max];
     // plná částka jen za kolo celé napoprvé; jinak aspoň o krok míň (2 Kč max → 15/18 dá 1 Kč, ne 2)
-    let full = Math.round(mx * r / b.step) * b.step;
-    if (!perfect && full >= mx) full = Math.max(0, mx - b.step);
+    let full = roundKc(Math.round(mx * r / b.step) * b.step);
+    if (!perfect && full >= mx) full = Math.max(0, roundKc(mx - b.step));
     const earned = b.time ? takeTime(full) : full;
     const capped = earned < full;
     G.rewardLog = `${b.icon} ${b.short(earned)}${b.what} (max ${b.short(mx)})`;
-    S[type] += earned; S[type + 'Total'] += earned;
+    S[type] = roundKc(S[type] + earned); S[type + 'Total'] = roundKc(S[type + 'Total'] + earned);
     html = `<div class="big-reward coin-pop">${b.icon}</div>
       <h3>${earned > 0 ? `Vyhrál jsi <b>${b.fmt(earned)}${b.what}</b>!` : 'Tentokrát nic 😕'}</h3>
       <p>${b.where} <b>${b.fmt(S[type])}</b>.${type === 'money' ? '' : ' Řekni tátovi nebo mámě, až je budeš chtít vybrat.'}</p>
@@ -1376,7 +1376,7 @@ function finishBonus() {
   stopTimer();
   const { type, amount } = G.single, b = BANKS[type];
   const ok = G.results.length && G.results[0].score > 0;
-  if (ok) { const got = b.time ? takeTime(amount) : amount; S[type] += got; S[type + 'Total'] += got; }
+  if (ok) { const got = b.time ? takeTime(amount) : amount; S[type] = roundKc(S[type] + got); S[type + 'Total'] = roundKc(S[type + 'Total'] + got); }
   G.rewardLog = ok ? `⭐ bonus ${b.short(amount)}${b.what}` : '⭐ bonus nevyšel';
   save();
   show('reward');
@@ -1665,7 +1665,7 @@ function roundRow(got, max) {
 function syncSummary() {
   const unused = S.vouchers.filter(v => !v.used).map(v => v.text);
   return [
-    ['Peníze v pokladničce', `${S.money} Kč (celkem ${S.moneyTotal} Kč)`],
+    ['Peníze v pokladničce', `${fmtKc(S.money)} (celkem ${fmtKc(S.moneyTotal)})`],
     ['YouTube na kontě', `${fmtTime(S.video)} (celkem ${fmtTime(S.videoTotal)})`],
     ['Hraní na kontě', `${fmtTime(S.game)} (celkem ${fmtTime(S.gameTotal)})`],
     ['Poukázky k využití', unused.join(', ') || '–'],
@@ -1727,7 +1727,7 @@ async function syncNow() {
     if (d.settings) { S.settings = mergeSettings(d.settings); k.settingsDirty = false; }
     k.settingsAt = d.settingsAt;
     k.name = S.settings.name || k.name;
-    for (const p of d.payouts || []) if (p.kind in BANKS) S[p.kind] = Math.max(0, S[p.kind] - p.amount);
+    for (const p of d.payouts || []) if (p.kind in BANKS) S[p.kind] = Math.max(0, roundKc(S[p.kind] - p.amount));
     S.lastSync = Date.now(); S.syncError = '';
     saveAcc(); save();
     if (!$('#home').hidden) renderHome();
@@ -1919,7 +1919,7 @@ async function renderPicker() {
    ========================================================= */
 let albumTab = 'stickers';
 function renderAlbum() {
-  $('#albumMoney').textContent = S.money;
+  $('#albumMoney').textContent = kcNum(S.money);
   $('#albumVideo').textContent = fmtTime(S.video);
   $('#albumGame').textContent = fmtTime(S.game);
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === albumTab));
@@ -2009,8 +2009,8 @@ function openSettings() {
 }
 
 function renderParentInfo() {
-  $('#setMoney').textContent = S.money;
-  $('#setMoneyTotal').textContent = S.moneyTotal;
+  $('#setMoney').textContent = kcNum(S.money);
+  $('#setMoneyTotal').textContent = kcNum(S.moneyTotal);
   $('#setVideo').textContent = fmtTime(S.video);
   $('#setVideoTotal').textContent = fmtTime(S.videoTotal);
   $('#setGame').textContent = fmtTime(S.game);
@@ -2114,11 +2114,11 @@ $$('[data-payout]').forEach(btn => {
     const k = btn.dataset.payout, b = BANKS[k];
     if (!S[k]) return;
     const v = prompt(b.time ? `Kolik minut vybral? Na kontě je ${b.fmt(S[k])}.` : `Kolik Kč vybral? Na kontě je ${b.fmt(S[k])}.`,
-      b.time ? Math.round(S[k] / 6) / 10 : S[k]);
+      b.time ? Math.round(S[k] / 6) / 10 : kcNum(S[k]));
     if (v === null) return;
     const x = parseFloat(String(v).replace(',', '.'));
     if (!Number.isFinite(x) || x <= 0) return;
-    S[k] = Math.max(0, S[k] - Math.round(b.time ? x * 60 : x)); save(); renderParentInfo(); syncSend(null);
+    S[k] = Math.max(0, roundKc(S[k] - (b.time ? Math.round(x * 60) : roundKc(x)))); save(); renderParentInfo(); syncSend(null);
   };
 });
 $('#btnReset').onclick = () => {

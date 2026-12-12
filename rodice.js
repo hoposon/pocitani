@@ -11,7 +11,7 @@ const fmtTime = sec => { sec = Math.max(0, Math.round(sec || 0)); const m = Math
 const fmtDate = t => t ? new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'zatím nikdy';
 const call = (path, opt = {}) => api(path, { ...opt, token });
 const BANK = {
-  money: { icon: '💰', label: 'Pokladnička', fmt: v => `${v} Kč`, btn: 'Vyplatit', ask: 'Kolik Kč vyplatit?', toUnits: x => Math.round(x) },
+  money: { icon: '💰', label: 'Pokladnička', fmt: fmtKc, btn: 'Vyplatit', ask: 'Kolik Kč vyplatit (celé koruny)?', toUnits: x => Math.floor(x) },
   video: { icon: '📺', label: 'YouTube', fmt: fmtTime, btn: 'Vybral', ask: 'Kolik minut vybral?', toUnits: x => Math.round(x * 60) },
   game: { icon: '🎮', label: 'Hraní', fmt: fmtTime, btn: 'Vybral', ask: 'Kolik minut vybral?', toUnits: x => Math.round(x * 60) },
 };
@@ -162,7 +162,7 @@ function bindChild() {
   }, 'Uloženo ✓');
   $$('[data-pay]').forEach(b => b.onclick = async () => {
     const k = b.dataset.pay, bank = BANK[k], v = balance(child, k);
-    const ans = prompt(`${bank.ask} Na kontě je ${bank.fmt(v.now)}.`, k === 'money' ? v.now : Math.round(v.now / 6) / 10);
+    const ans = prompt(`${bank.ask} Na kontě je ${bank.fmt(v.now)}.`, k === 'money' ? Math.floor(v.now) : Math.round(v.now / 6) / 10);
     if (ans === null) return;
     const amount = Math.min(v.now, bank.toUnits(parseFloat(String(ans).replace(',', '.'))));
     if (!(amount > 0)) return;

@@ -1,3 +1,7 @@
+/* Peníze po desetníkách: 1,70 Kč; celé koruny bez desetinných míst (3 Kč). */
+const roundKc = n => Math.round((Number(n) || 0) * 100) / 100;
+const kcNum = n => { const v = roundKc(n); return Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','); };
+const fmtKc = n => `${kcNum(n)} Kč`;
 // Sdílené mezi aplikací (index.html) a stránkou pro rodiče (rodice.html):
 // výchozí nastavení, formulář nastavení a volání API.
 
