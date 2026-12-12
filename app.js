@@ -1295,7 +1295,7 @@ function revealReward(got, max) {
 
   if (type === 'picture') {
     // čím lepší kolo, tím větší šance na vzácné a legendární auto
-    const car = pickCar(perfect ? { common: 3, rare: 4, legend: 3 } : r >= 0.7 ? { common: 4, rare: 3, legend: 1 } : { common: 5, rare: 2 });
+    const car = pickCar(perfect ? { common: 3, rare: 4, legend: 3, mythic: 1 } : r >= 0.7 ? { common: 4, rare: 3, legend: 1, mythic: 0.3 } : { common: 5, rare: 2 });
     G.rewardLog = `🏎️ tajné auto ${car.name}${perfect ? ' (do garáže)' : ''}`;
     html = `<h3>Tajné auto!</h3>${carCard(car, { tiles: resultTiles() })}`;
     if (perfect) {
@@ -1504,7 +1504,7 @@ function resultTiles() {
 
 /* ---------- sbírka supersportů (cars.js) ---------- */
 const CARS = window.CARS || [];
-const TIER = { common: { label: 'Běžné', icon: '🚗' }, rare: { label: 'Vzácné', icon: '💜' }, legend: { label: 'Legendární', icon: '👑' } };
+const TIER = { common: { label: 'Běžné', icon: '🚗' }, rare: { label: 'Vzácné', icon: '💜' }, legend: { label: 'Legendární', icon: '👑' }, mythic: { label: 'Mýtické', icon: '🌈' } };
 
 /** Auto podle vah vzácnosti; přednostně takové, které ještě v garáži není. */
 function pickCar(weights) {
@@ -1567,7 +1567,7 @@ function piecesTiles(have, fresh = []) {
 function givePuzzle(r, target) {
   let car = target && CARS.find(c => c.id === target && !S.cars[c.id]);
   if (!car) {
-    if (!S.puzzle || S.cars[S.puzzle.id] || !CARS.find(c => c.id === S.puzzle.id)) S.puzzle = { id: pickCar({ common: 5, rare: 3, legend: 1 }).id };
+    if (!S.puzzle || S.cars[S.puzzle.id] || !CARS.find(c => c.id === S.puzzle.id)) S.puzzle = { id: pickCar({ common: 5, rare: 3, legend: 1, mythic: 0.4 }).id };
     car = CARS.find(c => c.id === S.puzzle.id);
   }
   const missing = 9 - piecesOf(car.id).length;
@@ -2027,7 +2027,7 @@ function renderAlbum() {
     const part = CARS.filter(c => !S.cars[c.id] && piecesOf(c.id).length).length;
     const old = SCENES.filter(sc => S.scenes[sc.id]);
     body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut${owned >= 3 ? ' (zahraj si s nimi Autokvarteto v Hrách s čísly)' : ''}${part ? ` a ${part} ${plural(part, ['rozdělané', 'rozdělaná', 'rozdělaných'])} 🧩 – klepni na ${part === 1 ? 'něj' : 'ně'} a hraj o zbytek` : ''}. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
-      ['common', 'rare', 'legend'].map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
+      ['common', 'rare', 'legend', 'mythic'].filter(t => CARS.some(c => c.tier === t)).map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
         CARS.filter(c => c.tier === t).map(c => S.cars[c.id]
           ? `<figure class="car-zoomable" data-car="${c.id}">${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
           : piecesOf(c.id).length

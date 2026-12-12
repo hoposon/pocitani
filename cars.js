@@ -1,6 +1,6 @@
 // Sbírka supersportů. Fotky jsou z Wikimedia Commons pod licencí CC BY-SA (autor a odkaz u každé),
 // zmenšené kopie leží ve složce cars/. Rychlost a výkon jsou údaje výrobců (zaokrouhlené).
-// tier: common = běžné, rare = vzácné, legend = legendární
+// tier: common = běžné, rare = vzácné, legend = legendární, mythic = mýtické
 (function () {
   const C = 'https://commons.wikimedia.org/wiki/File:';
   const SA4 = 'CC BY-SA 4.0';
@@ -35,6 +35,27 @@
     ['car28', 'Pagani Zonda F', 'legend', 345, 650, 'MrWalkr', SA4, 'Pagani_Zonda_F_Clubsport.jpg'],
     ['car29', 'Rimac Nevera', 'legend', 412, 1914, 'Miroslav.vajdic', SA4, 'Rimac_-_Nevera_01.jpg'],
     ['car30', 'Hennessey Venom F5', 'legend', 500, 1842, 'Matti Blume', SA4, 'Hennessey_Venom_F5,_GIMS_2018,_Le_Grand-Saconnex_(1X7A1390).jpg'],
+    // druhá várka (prosinec 2026), mythic = mýtická, nejvzácnější
+    ['car31', 'BMW M4 Competition', 'common', 290, 510, 'Alexander Migl', 'CC BY-SA 4.0', 'BMW_M4_(G82)_Competition_1X7A0305.jpg'],
+    ['car32', 'Ford Mustang Shelby GT500', 'common', 290, 760, 'MrWalkr', 'CC BY-SA 4.0', '2020_Ford_Mustang_Shelby_GT500_GT101.jpg'],
+    ['car33', 'Porsche Taycan Turbo S', 'common', 260, 761, 'Calreyn88', 'CC BY-SA 4.0', '2020_Porsche_Taycan_Turbo_S_(21742).jpg'],
+    ['car34', 'Lamborghini Urus', 'common', 305, 666, 'Alexander-93', 'CC BY-SA 4.0', 'Lamborghini_Urus_S_1X7A6796.jpg'],
+    ['car35', 'McLaren Artura', 'common', 330, 680, 'Alexander-93', 'CC BY-SA 4.0', 'McLaren_Artura_IMG_0527.jpg'],
+    ['car36', 'Alpine A110', 'common', 250, 252, 'Alexander-93', 'CC BY-SA 4.0', 'Alpine_A110_1X7A1985.jpg'],
+    ['car37', 'Audi RS e-tron GT', 'common', 250, 646, 'Alexander-93', 'CC BY-SA 4.0', 'Audi_RS_e-tron_GT_1X7A1875.jpg'],
+    ['car38', 'Porsche 911 Turbo S', 'common', 330, 650, 'Alexander Migl', 'CC BY-SA 4.0', 'Porsche_992_Turbo_S_1X7A0363.jpg'],
+    ['car39', 'Ferrari 296 GTB', 'rare', 330, 830, 'Alexander Migl', 'CC BY-SA 4.0', 'Ferrari_296_GTB_DSC_6997.jpg'],
+    ['car40', 'Ferrari F40', 'rare', 324, 478, 'Alexander-93', 'CC BY-SA 4.0', 'Ferrari_F40_GIMS_2024_1X7A2271.jpg'],
+    ['car41', 'Lamborghini Countach LPI 800-4', 'rare', 355, 814, 'Alexander-93', 'CC BY-SA 4.0', 'Lamborghini_Countach_LPI_800-4_IMG_8009.jpg'],
+    ['car42', 'Dodge Challenger SRT Demon', 'rare', 270, 840, 'Calreyn88', 'CC BY-SA 4.0', '2018_Dodge_Challenger_SRT_Demon.jpg'],
+    ['car43', 'Ferrari Daytona SP3', 'rare', 340, 840, 'Prova MO', 'CC BY-SA 4.0', 'Ferrari_Daytona_SP3_front_side_at_CF_2022.jpg'],
+    ['car44', 'Lamborghini Sián', 'rare', 350, 819, 'Johannes Maximilian', 'CC BY-SA 4.0', 'Lamborghini_Sián_IAA_2019_JM_1094.jpg'],
+    ['car45', 'Aston Martin Valkyrie', 'legend', 350, 1160, 'Alexander-93', 'CC BY-SA 4.0', 'Aston_Martin_Valkyrie_GIMS_2024_1X7A2266.jpg'],
+    ['car46', 'Bugatti Divo', 'legend', 380, 1500, 'Alexander Migl', 'CC BY-SA 4.0', 'Bugatti_Divo_Genf_2019_1Y7A5418.jpg'],
+    ['car47', 'Koenigsegg Regera', 'legend', 410, 1500, 'MrWalkr', 'CC BY-SA 4.0', 'Koenigsegg_Regera_7193.jpg'],
+    ['car48', 'Bugatti Bolide', 'mythic', 500, 1600, 'Calreyn88', 'CC BY-SA 4.0', '2024_Bugatti_Bolide_4.jpg'],
+    ['car49', 'Lotus Evija', 'mythic', 350, 2000, 'Liam Walker', 'CC BY-SA 4.0', '2020_Lotus_Evija.jpg'],
+    ['car50', 'Koenigsegg Gemera', 'mythic', 400, 1700, 'Liam Walker', 'CC BY-SA 4.0', '2020_Koenigsegg_Gemera_2.0.jpg'],
   ].map(([id, name, tier, kmh, hp, author, license, file]) =>
     ({ id, name, tier, kmh, hp, author, license, img: `cars/${id}.jpg`, source: C + encodeURIComponent(file) }));
 })();

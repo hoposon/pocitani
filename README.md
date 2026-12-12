@@ -136,7 +136,7 @@ Povolené adresy aplikace (CORS) jsou v `ALLOWED_ORIGINS` ve [wrangler.jsonc](ap
 
 ## Fotky supersportů
 
-Sbírka v garáži má 30 aut ve třech vzácnostech (běžné, vzácné, legendární). Auto se získá ze skládačky
+Sbírka v garáži má 50 aut ve čtyřech vzácnostech (běžné, vzácné, legendární a nejvzácnější mýtické 🌈). Auto se získá ze skládačky
 (9 dílků přes víc kol) nebo z tajného auta za bezchybné kolo. Fotky jsou z Wikimedia Commons, zmenšené kopie
 leží ve složce `cars/`, autoři a licence jsou u každého auta v garáži a tady:
 

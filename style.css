@@ -539,3 +539,4 @@ body.fx-shake { animation: shake .12s linear 5; }
 .mode:disabled { opacity: .55; }
 .qt-card .car-photo { aspect-ratio: auto; height: min(28vh, 220px); }
 .qt-card .car-info b { font-size: 1.05rem; }
+.car-card.mythic { border-color: transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93) border-box; }
