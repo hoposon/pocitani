@@ -1394,6 +1394,9 @@ function playedModes() {
 }
 function dailyBonus() {
   const k = dayKey();
+  const cur = S.dailyBonus;
+  if (cur && !BONUS_MODES.includes(cur.mode)) cur.mode = null;   // stav ze serveru: jen známé režimy
+  if (cur) cur.left = Math.max(0, Math.min(BONUS_ROUNDS, Math.floor(Number(cur.left)) || 0));
   if (!S.dailyBonus || S.dailyBonus.day !== k || !S.dailyBonus.mode) {
     const w = weekPlays(), was = S.dailyBonus && S.dailyBonus.day !== k && S.dailyBonus.mode;
     const known = playedModes();
