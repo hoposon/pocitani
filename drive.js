@@ -1,18 +1,17 @@
 /* =========================================================
    JÍZDA (Hry s čísly): auto z garáže jede po silnici se třemi pruhy, kolem ubíhají stromy, domy
-   a popelnice. Nahoře je příklad, nad každým pruhem tabule s jedním možným výsledkem a ubývajícím
-   časem. Pak přijede řada tří kamenů se stejnými čísly: zajet do pruhu se správným výsledkem
-   (⭐ a zrychlení), špatný = náraz a zpomalení. Jedna řada na příklad, takže se kameny nikdy nenahustí. Rychlost je vidět: silnice jede rychleji a tachometr ukazuje km/h
+   a popelnice. Nad silnicí je příklad a tři možné výsledky s ubývajícím časem. Pak proti autu jedou
+   kameny s těmi čísly, jeden po druhém v různých pruzích a vždy s rozestupem: správný sebrat
+   (⭐ a zrychlení), špatným se vyhnout (náraz = zpomalení). Rychlost je vidět: silnice jede rychleji a tachometr ukazuje km/h
    až do maxima daného auta. 12 příkladů, rekord = čas v cíli, soupeř je „duch“ nejlepší jízdy.
-   Čas na přečtení: řada kamenů dorazí k autu driveSec vteřin po tom, co se ukáže příklad a tabule,
+   Čas na přečtení: první kámen dorazí k autu driveSec vteřin po tom, co se ukáže příklad,
    takže ani ve vysoké rychlosti nespěchá na počítání.
-   Stav: S.drive = { car, kind, best: { 'v3-kind-sec': { time, trace } }, last: { … } }.
+   Stav: S.drive = { car, kind, best: { 'v4-kind-sec': { time, trace } }, last: { … } }.
    Používá app.js (S, save, show, $, $$, pick, shuffle, esc, SFX, confetti, CARS, notePlay, gen*).
    ========================================================= */
 (function () {
   const TASKS = 12, TRACE_DT = 0.25;
   const CAR_LINE = 0.72;          // horní hrana auta (podíl výšky silnice)
-  const MIN_APPROACH = 2.2;       // s: kámen od horního okraje k autu při maximální rychlosti
   const F_MIN = 0.3, F_START = 0.4, F_OK = 0.13, F_BAD = 0.15, F_MISS = 0.07;
   const SIDE = ['🌳', '🌲', '🏠', '🏡', '🗑️', '🌳', '🚏', '🌻', '🏘️', '🌲'];
   const KINDS = {
@@ -29,7 +28,7 @@
     return mine.find(c => c.id === d.car) || mine[0] || CARS.find(c => c.tier === 'common');
   };
   const readSec = () => Math.min(20, Math.max(4, S.settings.driveSec || 8));
-  const recKey = kind => `v3-${kind}-${readSec()}`;
+  const recKey = kind => `v4-${kind}-${readSec()}`;
   const opTxt = t => `${t.a} ${t.op === '-' ? '−' : t.op} ${t.b}`;
   const fmtS = t => `${t.toFixed(1).replace('.', ',')} s`;
 
@@ -54,7 +53,7 @@
         const b = d.best[recKey(k)];
         return `<button type="button" class="btn${k === d.kind ? ' btn-primary' : ''}" data-drv-go="${k}">🏁 ${x.name}${b ? `<small>rekord ${fmtS(b.time)}</small>` : ''}</button>`;
       }).join('')}</div>
-      <p class="note">Nad pruhy se ukážou tři výsledky. Zajeď do pruhu se správným, než přijedou kameny ⭐ Za každý správný zrychlíš!</p>`;
+      <p class="note">Nahoře uvidíš příklad a tři výsledky. Pak přijedou kameny s čísly: seber ten správný ⭐, ostatním se vyhni. Za každý správný zrychlíš!</p>`;
   }
 
   /* ---------- příklady ---------- */
@@ -92,7 +91,7 @@
     $('#drvCar').style.backgroundImage = `url('${car.img}')`;
     $('#drvMax').textContent = `max ${car.kmh}`;
     $('#drvGhost').hidden = !R.ghost;
-    $('#drvMsg').className = 'msg'; $('#drvMsg').textContent = 'Najdi správný výsledek na tabuli a zajeď do jeho pruhu!';
+    $('#drvMsg').className = 'msg'; $('#drvMsg').textContent = 'Spočítej, který výsledek je správný, a seber jeho kámen!';
     $('#drvStones').innerHTML = ''; $('#drvSide').innerHTML = '';
     setLane(1);
     R.H = $('#drvAsphalt').offsetHeight;
@@ -107,17 +106,23 @@
     $('#drvCar').style.left = `${R.lane * 33.333 + 3}%`;
   }
 
-  const pxs = () => R.H * CAR_LINE / MIN_APPROACH * R.f;   // rychlost silnice v px/s
+  // Rychlost: kameny jedou od horního okraje k autu za 2,8 s (nejpomaleji) až 1,4 s (maximum auta).
+  // Silnice, čáry a věci kolem jedou ještě rychleji (až 3,5×), aby bylo zrychlení opravdu vidět.
+  const pxs = (f = R.f) => R.H * CAR_LINE / (3.4 - 2 * f);
+  const roadPxs = () => pxs(R.fShow) * (1 + 2.5 * R.fShow * R.fShow);
+  const gap = () => Math.max(170, R.H * 0.34);   // px mezi kameny: vždy se dá přejet do jiného pruhu
 
-  /** Další příklad: nad každým pruhem tabule s jedním výsledkem, po driveSec s přijede řada kamenů. */
+  /** Další příklad: nad silnicí tři možné výsledky, po driveSec přijede první kámen, další za ním
+      (každý v jiném pruhu, s rozestupem). Správný sebrat, špatným se vyhnout. */
   function nextWave() {
     R.w++;
     renderTask();
     if (R.w >= TASKS) { R.row = null; R.finishY = -40; return; }
-    const t = R.tasks[R.w], lanes = shuffle([0, 1, 2]);
-    const nums = shuffle([{ n: t.result, ok: true }, ...wrongs(t).map(n => ({ n, ok: false }))])
-      .map((x, i) => ({ ...x, lane: lanes[i] }));
-    R.row = { wave: R.w, nums, arrive: R.t + readSec(), spawned: false };
+    const t = R.tasks[R.w];
+    const nums = shuffle([{ n: t.result, ok: true }, ...wrongs(t).map(n => ({ n, ok: false }))]);
+    let lane = -1;
+    nums.forEach(x => { x.lane = lane = pick([0, 1, 2].filter(l => l !== lane)); });
+    R.row = { wave: R.w, nums, board: nums.map(x => x.n).sort((p, q) => p - q), next: 0, arrive: R.t + readSec() };
   }
 
   function renderTask() {
@@ -134,59 +139,70 @@
     R.t += dt;
     R.H = $('#drvAsphalt').offsetHeight || R.H;
     R.fShow += (R.f - R.fShow) * Math.min(1, dt * 3);
-    const dy = pxs() * dt;
-    R.scroll += dy;
+    const dy = pxs() * dt, dRoad = roadPxs() * dt;
+    R.scroll += dRoad;
     while (R.trace.length * TRACE_DT <= R.t) R.trace.push(Math.max(0, R.w));
 
-    // řada kamenů vyjede tak, aby k autu dojela přesně po driveSec od ukázání tabulí
+    // kameny příkladu: první dojede k autu přesně po driveSec, další s rozestupem za ním
     const carTop = R.H * CAR_LINE, rw = R.row;
-    if (rw && !rw.spawned && R.t >= rw.arrive - (carTop + 4) / pxs()) {
-      rw.spawned = true;
-      R.stones.push(...rw.nums.map(x => ({ ...x, wave: rw.wave, y: -60, done: false })));
+    if (rw && rw.next < rw.nums.length) {
+      const prev = R.stones.find(s => s.wave === rw.wave && s.idx === rw.next - 1);
+      const go = rw.next === 0 ? R.t >= rw.arrive - (carTop + 4) / pxs() : !prev || prev.y >= -60 + gap();
+      if (go) { R.stones.push({ ...rw.nums[rw.next], idx: rw.next, wave: rw.wave, y: -60, done: false }); rw.next++; }
     }
-    for (const s of R.stones) s.y += dy;
-    const hit = R.stones.filter(s => !s.done && s.y + 56 >= carTop);
-    if (hit.length) { hit.forEach(s => { s.done = true; }); resolve(hit); }
+    for (const s of R.stones) {
+      s.y += dy;
+      if (!s.done && s.y + 56 >= carTop) { s.done = true; touch(s); }
+    }
     R.stones = R.stones.filter(s => s.y < R.H + 60 && !s.gone);
     if (R.w < TASKS && !R.row) nextWave();
 
-    // věci kolem silnice
-    R.sideAcc += dy;
+    // věci kolem silnice (podle ujeté vzdálenosti, takže při rychlosti jich víc)
+    R.sideAcc += dRoad;
     if (R.sideAcc > 70 + Math.random() * 90) {
       R.sideAcc = 0;
       R.side.push({ e: pick(SIDE), left: Math.random() < 0.5, y: -50, x: 1 + Math.random() * 5 });
     }
-    for (const o of R.side) o.y += dy;
+    for (const o of R.side) o.y += dRoad;
     R.side = R.side.filter(o => o.y < R.H + 60);
 
     if (R.finishY !== null) {
-      R.finishY += dy;
+      R.finishY += dRoad;
       if (R.finishY >= carTop) { draw(); finish(); return; }
     }
     draw();
     R.raf = requestAnimationFrame(frame);
   }
 
-  /** Řada kamenů dojela k autu: kámen v našem pruhu se sebere (správný) nebo do něj narazíme. */
-  function resolve(row) {
-    const msg = $('#drvMsg'), t = R.tasks[row[0].wave], mine = row.find(s => s.lane === R.lane);
-    if (mine) mine.gone = true;
-    if (mine && mine.ok) {
-      R.stars++; R.f = Math.min(1, R.f + F_OK);
-      msg.className = 'msg good'; msg.textContent = `✓ ${opTxt(t)} = ${t.result} · zrychluješ! 💨`;
-      SFX.ok();
-    } else if (mine) {
-      R.f = Math.max(F_MIN, R.f - F_BAD);
-      msg.className = 'msg bad'; msg.textContent = `💥 ${mine.n} je špatně, ${opTxt(t)} = ${t.result}`;
-      SFX.wrong();
-      $('#drvCar').classList.remove('bump'); void $('#drvCar').offsetWidth; $('#drvCar').classList.add('bump');
-    } else {
+  /** Kámen dojel k autu: v našem pruhu sebrat (správný) / narazit (špatný); správný mimo = ujel. */
+  function touch(s) {
+    const msg = $('#drvMsg'), t = R.tasks[s.wave];
+    if (s.lane === R.lane) {
+      s.gone = true;
+      if (s.ok) {
+        R.stars++; R.f = Math.min(1, R.f + F_OK);
+        msg.className = 'msg good'; msg.textContent = `✓ ${opTxt(t)} = ${t.result} · zrychluješ! 💨`;
+        SFX.ok();
+        const car = $('#drvCar'); car.classList.remove('boost'); void car.offsetWidth; car.classList.add('boost');
+        endWave(s.wave);
+      } else {
+        R.f = Math.max(F_MIN, R.f - F_BAD);
+        msg.className = 'msg bad'; msg.textContent = `💥 ${s.n} je špatně, ${opTxt(t)} = ${t.result}`;
+        SFX.wrong();
+        $('#drvCar').classList.remove('bump'); void $('#drvCar').offsetWidth; $('#drvCar').classList.add('bump');
+      }
+    } else if (s.ok) {
       R.f = Math.max(F_MIN, R.f - F_MISS);
       msg.className = 'msg bad'; msg.textContent = `Ujel ti správný kámen: ${opTxt(t)} = ${t.result}`;
       SFX.wrong();
+      endWave(s.wave);
     }
-    R.row = null;
     R.top = Math.max(R.top, Math.round(R.car.kmh * R.f));
+  }
+  /** Příklad je vyřízený: zbylé kameny před autem zmizí, přijde další příklad. */
+  function endWave(w) {
+    R.stones.forEach(s => { if (s.wave === w && !s.done) { s.done = true; s.gone = true; } });
+    if (R.row && R.row.wave === w) R.row = null;
   }
 
   function draw() {
@@ -196,15 +212,16 @@
     $('#drvStones').innerHTML = R.stones.map(s =>
       `<span class="drv-stone${s.wave === R.w ? ' cur' : ''}" style="left:${s.lane * 33.333 + 6.5}%;top:${s.y}px">${s.n}</span>`).join('') +
       (R.finishY !== null ? `<div class="drv-finish" style="top:${R.finishY}px"></div>` : '');
-    const rw = R.row;
-    $('#drvSigns').hidden = !rw;
-    if (rw) {
-      const frac = Math.min(1, Math.max(0, rw.arrive - R.t) / readSec());
-      $('#drvSigns').innerHTML = [0, 1, 2].map(l => {
-        const x = rw.nums.find(n => n.lane === l);
-        return `<span class="drv-sign${l === R.lane ? ' mine' : ''}">${x ? x.n : ''}</span>`;
-      }).join('') + `<i class="drv-timer" style="width:${frac * 100}%"></i>`;
+    const rw = R.row, board = rw ? rw.board.join(',') : '';
+    if (board !== R.boardKey) {
+      R.boardKey = board;
+      $('#drvChoices').innerHTML = rw ? rw.board.map(n => `<span class="drv-chip">${n}</span>`).join('') : '';
     }
+    $('#drvTimer').style.width = `${rw ? Math.min(1, Math.max(0, rw.arrive - R.t) / readSec()) * 100 : 0}%`;
+    const fast = Math.max(0, (R.fShow - 0.45) / 0.55);
+    $('#drvStreaks').style.opacity = fast.toFixed(2);
+    $('#drvStreaks').style.backgroundPositionY = `${(R.scroll * 1.6) % 240}px`;
+    $('#drvRoad').classList.toggle('vroom', R.fShow > 0.8);
     $('#drvSide').innerHTML = R.side.map(o =>
       `<span style="${o.left ? 'left' : 'right'}:${o.x}%;top:${o.y}px">${o.e}</span>`).join('');
     const kmh = Math.round(R.car.kmh * R.fShow);
