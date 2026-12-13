@@ -72,11 +72,11 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
   - **Jízda** ([drive.js](drive.js)): auto z garáže (jeho fotka) jede po silnici se třemi pruhy, kolem ubíhají
-    stromy, domy a popelnice. Nahoře je příklad **Teď** a už i ten, který přijde **Potom** (přes desítku, sčítání
-    a odčítání, nebo násobilka podle nastavení dítěte). Proti autu jedou jednotlivé kameny s čísly v různých pruzích:
-    správný sebrat (⭐ a zrychlení), špatným se vyhnout (náraz = zpomalení), ujetý správný = mírné zpomalení.
-    Rychlost je vidět na silnici a na tachometru (km/h až do maxima daného auta). Kameny příkladu dorazí nejdřív
-    po čase na přečtení (*Hry s čísly: Jízda*, výchozí 8 s), takže ani ve vysoké rychlosti nespěchá na počítání.
+    stromy, domy a popelnice. Nahoře je příklad (přes desítku, sčítání a odčítání, nebo násobilka) a nad každým
+    pruhem tabule s jedním možným výsledkem a ubývajícím časem (*Hry s čísly: Jízda*, výchozí 8 s). Pak přijede
+    řada tří kamenů se stejnými čísly: kdo je v pruhu se správným, sebere ho (⭐ a zrychlení), jinak náraz
+    a zpomalení. Jedna řada na příklad, takže se kameny nikdy nenahustí. Rychlost je vidět na silnici
+    a na tachometru (km/h až do maxima daného auta).
     12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
