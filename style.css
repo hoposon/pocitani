@@ -574,3 +574,17 @@ body.fx-shake { animation: shake .12s linear 5; }
 #drvGhost { opacity: .7; }
 .drv-ctrl .btn { font-size: 2rem; min-width: 120px; }
 #drvEnd { text-align: center; }
+
+/* odemykání */
+.mode.locked { filter: grayscale(.9); opacity: .6; }
+.mode.locked .mode-emoji { opacity: .5; }
+.lock-note { display: block; margin-top: 6px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.mode.locked .lock-note { color: #6b4e00; }
+.unlock-pop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 60; padding: 16px; }
+.unlock-card { background: var(--card); border-radius: 20px; padding: 20px 26px; text-align: center; max-width: 420px; box-shadow: var(--shadow); }
+.unlock-big { font-size: 3.5rem; }
+.unlock-card ul { list-style: none; padding: 0; font-size: 1.3rem; font-weight: 800; }
+.levels-table { width: 100%; border-collapse: collapse; }
+.levels-table th { text-align: left; font-weight: 600; padding: 4px 6px 4px 0; }
+.levels-table td { padding: 4px 6px; }
+.lv-status { font-size: .9rem; color: var(--muted); }

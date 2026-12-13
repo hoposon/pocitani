@@ -66,11 +66,14 @@ const DEFAULT_SETTINGS = {
   words: [],
   goalText: '',
   goalStars: 300,
+  unlocks: { all: false, force: {} },   // odemykání (levels.js): všechno, nebo jednotlivé položky true / false
 };
 
 function mergeSettings(s) {
   s = s || {};
-  return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...(s.rewards || {}) } };
+  const u = s.unlocks || {};
+  return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...(s.rewards || {}) },
+    unlocks: { all: !!u.all, force: { ...(u.force || {}) } } };
 }
 
 const SETTINGS_FORM_HTML = `
@@ -176,6 +179,15 @@ const SETTINGS_FORM_HTML = `
       <label>Kolik hvězdiček je potřeba <input name="goalStars" type="number" min="10" max="5000" step="10"></label>
     </fieldset>
 
+    <fieldset class="levels-fs">
+      <legend>Odemykání her a úrovní</legend>
+      <p class="note">Karty a těžší úrovně se odemykají podle počtu dohraných kol (aspoň polovina správně).
+        Tady jde odemknout všechno, nebo každou položku zvlášť odemknout či zamknout.</p>
+      <label class="check"><input name="unlockAll" type="checkbox"> Odemknout všechno</label>
+      <table class="levels-table">${LEVELS.map(l => `<tr><th>${l.name}</th><td class="lv-status" data-lv-status="${l.id}"></td>
+        <td><select name="lv_${l.id}"><option value="">podle pravidel</option><option value="open">odemčeno</option><option value="lock">zamčeno</option></select></td></tr>`).join('')}</table>
+    </fieldset>
+
 `;
 
 function fillSettingsForm(f, s) {
@@ -211,6 +223,9 @@ function fillSettingsForm(f, s) {
   f.rw_riddle.checked = s.rewards.riddle;
   f.goalText.value = s.goalText;
   f.goalStars.value = s.goalStars;
+  const u = s.unlocks || {};
+  f.unlockAll.checked = !!u.all;
+  for (const l of LEVELS) { const v = (u.force || {})[l.id]; f[`lv_${l.id}`].value = v === true ? 'open' : v === false ? 'lock' : ''; }
   f.rw_money.checked = s.rewards.money;
   f.rw_video.checked = s.rewards.video;
   f.rw_game.checked = s.rewards.game;
@@ -264,6 +279,10 @@ function readSettingsForm(f, prev) {
     },
     goalText: f.goalText.value.trim(),
     goalStars: clamp(f.goalStars.value, 10, 5000, 300),
+    unlocks: {
+      all: f.unlockAll.checked,
+      force: Object.fromEntries(LEVELS.map(l => [l.id, f[`lv_${l.id}`].value]).filter(([, v]) => v).map(([id, v]) => [id, v === 'open'])),
+    },
     vouchers: lines(f.vouchers.value),
     words: lines(f.words.value),
   };

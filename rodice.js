@@ -154,6 +154,14 @@ function childHtml() {
 function bindChild() {
   const f = $('#settingsForm');
   fillSettingsForm(f, mergeSettings(child.settings || { name: child.name }));
+  // odemykání: stav podle dohraných kol z tabletu (a uloženého nastavení rodiče)
+  const lv = (child.state || {}).levels, unl = mergeSettings(child.settings).unlocks;
+  f.querySelectorAll('[data-lv-status]').forEach(td => {
+    const id = td.dataset.lvStatus, counts = (lv || {}).counts || {}, miss = levelMissingText(id, counts);
+    td.textContent = !lv ? 'tablet zatím neposlal'
+      : levelOpen(id, counts, unl) ? '✓ odemčeno'
+      : miss ? `🔒 ${miss}` : '🔒 zamčeno';
+  });
   onForm(f, async () => {
     const settings = readSettingsForm(f, mergeSettings(child.settings));
     await call(`/api/children/${childId}`, { method: 'PUT', body: { name: settings.name, settings } });

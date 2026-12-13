@@ -33,7 +33,9 @@
     $('#storeCash').textContent = `V pokladně ${S.shop.cash} Kč · vybaveno ${S.shop.owned.length} z ${UPGRADES.length}`;
     $('#gamesOrder').innerHTML = orderBox();
     if (window.driveMenu) driveMenu();
+    markLocks($('#games'), 'play');
     showOrderNews();
+    showUnlocks();
   }
 
   /* ---------------- Desítky / Stovky ---------------- */
@@ -127,6 +129,7 @@
   function endTiles() {
     stopTiles();
     notePlay(T.key);
+    if (T.score >= 5) noteDone(T.key);
     const r = setBest(T.key, T.score);
     $('#tilesBoard').hidden = true;
     $('#tilesMsg').textContent = '⏰ Čas!';
@@ -249,7 +252,8 @@
     const own = [BASE_PACK, ...goods.filter(u => owns(u.id))];
     const not = goods.filter(u => !owns(u.id)).sort((a, b) => a.price - b.price).slice(0, 3);
     const a = pick(own);
-    const b = not.length && Math.random() < 0.6 ? pick(not) : pick(own.filter(u => u !== a));
+    const others = own.filter(u => u !== a);   // nové dítě má jen základní zboží
+    const b = not.length && (Math.random() < 0.6 || !others.length) ? pick(not) : others.length ? pick(others) : a;
     let lines, total;
     do {
       lines = [a, b].map(u => { const [e, name] = pick(u.items); return { e, name, pack: u.id, qty: rnd(2, 5), unit: rnd(2, 9) }; });
@@ -593,6 +597,7 @@
   function endShop() {
     stopPatience();
     notePlay(P.key);
+    noteDone(P.key);
     if (owns('van')) P.cash += 10;
     if (S.settings.shopUpgrades) { S.shop.cash += P.cash; save(); }
     if (typeof syncSend === 'function' && kid()) syncSend(null);   // dárky (čas, dílky) ať vidí i rodiče
@@ -618,6 +623,7 @@
     const play = e.target.closest('[data-play], [data-again]');
     if (play) {
       const key = play.dataset.play || play.dataset.again;
+      if (play.dataset.play && !isOpen(key)) { lockedTap(play); return; }
       if (key.startsWith('tiles')) startTiles(key); else if (key === 'drive') openDrive(); else startShop(key);
       return;
     }

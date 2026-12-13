@@ -235,6 +235,7 @@
     d.last[key] = time;
     save();
     notePlay('drive');
+    if (R.stars >= TASKS / 2) noteDone('drive');
     $('#drvRide').hidden = true;
     $('#drvHead').hidden = true;
     const vs = last != null ? `<p>Minule ${fmtS(last)}. ${time < last ? 'Byl jsi rychlejší! ⬆️' : time === last ? 'Stejně jako minule.' : 'Příště to bude rychlejší! 💪'}</p>` : '';

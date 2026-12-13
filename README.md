@@ -108,6 +108,18 @@ node tools/check-word-problems.js
 
 Žádné AI API za běhu, takže na veřejné stránce není žádný klíč.
 
+## Odemykání
+
+Karty na úvodní obrazovce, hry s čísly i těžší úrovně uvnitř karet se odemykají podle pevné tabulky
+v [levels.js](levels.js): kolik **dohraných kol** (aspoň polovina hvězdiček; u Desítek a Stovek aspoň 5 dvojic,
+u Jízdy aspoň polovina příkladů, Obchod každá hra) musí mít v jiných kartách. Nejjednodušší věci jsou hned.
+Zamčená karta je šedá a píše, co ještě chybí („🔒 ještě 3× Přes desítku“), odemčení oznámí okno „Odemkl jsi!“.
+Nastavení rodiče (Sčítání do 100, úroveň Hodin…) zůstává stropem, odemykání se k němu jen postupně blíží.
+Dnešní bonus, nabídky jiných her a „Hrát o zbytek“ berou jen odemčené. Na stránce pro rodiče je u dítěte
+přehled, co má odemčené a co mu chybí, přepínač **Odemknout všechno** a u každé položky volba
+podle pravidel / odemčeno / zamčeno (zamčeno má přednost). Při prvním spuštění si tablet jednou spočítá
+dohraná kola z historie na serveru (`/api/device/round-counts`); dokud to nejde, nic nezamyká.
+
 ## Rodinné účty
 
 Povinné. Při prvním spuštění se aplikace zeptá na přihlášení rodiče a teprve pak se dá počítat.

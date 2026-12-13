@@ -272,6 +272,22 @@ route('GET', '/api/device', async ({ req, db }) => {
   return childFull(c);
 });
 
+// Odemykání (levels.js): kolik „dohraných kol“ (aspoň polovina hvězdiček) má dítě v historii, podle režimu.
+// Tablet si to stáhne jednou, při přechodu na odemykání.
+route('GET', '/api/device/round-counts', async ({ req, db }) => {
+  const s = await auth(req, db, 'device');
+  const rows = (await db.prepare('SELECT data FROM rounds WHERE child_id = ?').bind(s.child_id).all()).results;
+  const counts = {};
+  for (const r of rows) {
+    const d = parseJson(r.data) || {};
+    const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(d.hvezdicky || '').trim());
+    if (!m || !+m[2] || +m[1] / +m[2] < 0.5) continue;
+    const k = str(d.rezim, 60);
+    if (k) counts[k] = (counts[k] || 0) + 1;
+  }
+  return { counts };
+});
+
 // Rodič na tabletu zadá heslo, aby se dostal do nastavení.
 route('POST', '/api/device/unlock', async ({ req, db, body }) => {
   const s = await auth(req, db, 'device');

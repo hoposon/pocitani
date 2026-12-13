@@ -192,6 +192,7 @@ function loadState() {
     riddles: s.riddles || [],
     playLog: s.playLog || [],          // posledních pár her (klíče režimů a her)
     dailyBonus: s.dailyBonus || null,  // { day, mode, left }: dnešní bonusová hra
+    levels: s.levels || null,          // odemykání: dohraná kola, oznámené položky (levels.js)
     drive: s.drive || null,            // Jízda: auto, příklady, rekordy a duch (drive.js)
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
@@ -296,7 +297,7 @@ function fromBank(mode, filter) {
   return makeTask(mode, p.op, p.a, p.b, { kind: p.kind, steps: p.steps });
 }
 
-function genDesitka(max = S.settings.desitkaMax) {
+function genDesitka(max = lim().desitkaMax) {
   const r = Math.random();
   const scope = max <= 20 ? 20 : max <= 100 ? (r < 0.45 ? 20 : 100) : (r < 0.3 ? 20 : r < 0.7 ? 100 : 500);
   const lo = scope === 20 ? 0 : scope === 100 ? 20 : 100;
@@ -312,7 +313,7 @@ function genBonus() {
 // bez přechodu / přes desítku / dvojciferné přes desítku / přes stovku
 const ADDSUB_MIX = [['plain', 0.2], ['ten', 0.2], ['pv', 0.3], ['jump', 0.3]];
 
-function genAddSub(max = S.settings.addSubMax, mode = 'addsub') {
+function genAddSub(max = lim().addSubMax, mode = 'addsub') {
   max = Math.max(20, max);
   let r = Math.random(), kind = 'plain';
   for (const [k, w] of ADDSUB_MIX) { if ((r -= w) < 0) { kind = k; break; } }
@@ -353,7 +354,7 @@ function genWord() {
   const kind = Math.random();
   let t;
   if (kind < 0.35) t = genDesitka(Math.min(max, 100));
-  else if (kind < 0.65) t = genAddSub(Math.min(max, S.settings.addSubMax));
+  else if (kind < 0.65) t = genAddSub(Math.min(max, lim().addSubMax));
   else {
     t = genMul();
     // „krát 1“ a „děleno 1“ dávají ve slovní úloze nesmysl (1 krabička, mezi 1 kamaráda)
@@ -377,7 +378,7 @@ function storyText(t) {
 function genForMode(mode) {
   if (mode === 'mix') {
     const opts = ['desitka', 'desitka', 'addsub', 'mul'];
-    if (S.settings.wordInMix) opts.push('word');
+    if (S.settings.wordInMix && isOpen('word')) opts.push('word');
     mode = pick(opts);
   }
   if (mode === 'desitka') return genDesitka();
@@ -390,7 +391,7 @@ function genForMode(mode) {
 
 /** Hodiny: míchají se úrovně do nastaveného maxima a obě varianty (ciferník → čas, čas → ciferník). */
 function genClock() {
-  const top = Math.min(3, Math.max(1, S.settings.clockLevel || 3));
+  const top = Math.min(3, Math.max(1, lim().clockLevel || 3));
   const lvl = rnd(1, top), rev = Math.random() < 0.5;
   const c = CLOCK.make(lvl, rev);
   return {
@@ -447,7 +448,7 @@ function buildRound(mode, n) {
   for (const key of dueSkills(mode).slice(0, Math.ceil(n * 0.4))) add(genForSkill(key, mode), true);
   // 2) přesně ty příklady, které minule nevyšly, a nové příklady
   const pool = shuffle(S.missed.filter(m => (mode === 'mix' ? m.task.mode !== 'bonus' : m.task.mode === mode) &&
-    (m.task.mode !== 'addsub' || Math.max(m.task.a, m.task.result) <= S.settings.addSubMax)));
+    (m.task.mode !== 'addsub' || Math.max(m.task.a, m.task.result) <= lim().addSubMax)));
   let guard = 0;
   while (tasks.length < n && guard++ < 2000) {
     add(pool.length && Math.random() < 0.3 ? { ...pool.pop().task } : genForMode(mode), false);
@@ -520,7 +521,7 @@ function genForSkill(key, mode) {
   if (kind === 'ten') {
     const op = p[0], u = +p[1], b = +p[2];
     const md = mode === 'addsub' ? 'addsub' : 'desitka';
-    const max = Math.max(20, md === 'addsub' ? S.settings.addSubMax : S.settings.desitkaMax);
+    const max = Math.max(20, md === 'addsub' ? lim().addSubMax : lim().desitkaMax);
     return fromBank(md, x => x.kind === 'ten' && x.op === op && x.a % 10 === u && x.b === b && x.top <= max);
   }
   if (kind === 'jump') return fromBank('bonus', x => x.kind === 'jump' && x.op === p[0]);
@@ -707,7 +708,7 @@ function renderHome() {
   const cars = CARS.filter(c => S.cars[c.id]).length;
   $('#homeCars').textContent = cars;
   $('#homeCarsWord').textContent = plural(cars, ['auto', 'auta', 'aut']);
-  $('#addsubSub').textContent = `do ${S.settings.addSubMax}`;
+  $('#addsubSub').textContent = `do ${lim().addSubMax}`;
   $$('.mode-badge').forEach(x => x.remove());
   $$('.mode.bonus-glow').forEach(x => x.classList.remove('bonus-glow'));
   const db = dailyBonus();
@@ -720,7 +721,10 @@ function renderHome() {
     bar.innerHTML = `<span>⭐ <b>Dnešní bonus: ${esc(playName(db.mode))}</b><br><small>Za ${db.left === 1 ? 'další kolo' : `${db.left} kola`} dostaneš navíc dílek auta 🧩</small></span>` +
       `<button class="btn btn-primary" type="button" data-mode="${db.mode}">Hrát ▶</button>`;
   }
+  markLocks($('#home'), 'mode');
   renderKidSwitch();
+  showUnlocks();
+  backfillLevels();
 }
 
 /* =========================================================
@@ -1102,6 +1106,7 @@ function finishRound() {
   stopTimer();
   S.stats.rounds++;
   notePlay(G.mode);
+  if (stars() >= G.tasks.length) noteDone(G.mode);   // aspoň polovina hvězdiček
   G.compare = roundCompare();
   save();
   PW = { typed: [], tries: 0 };
@@ -1369,6 +1374,91 @@ function notePlay(key) {
   S.playLog = [...S.playLog, key].slice(-10);
   save();
 }
+/* ---------- odemykání (pravidla v levels.js) ----------
+   S.levels = { counts: { klíč: dohraná kola }, seen: [ids, o kterých už ví], back: true po dopočtu z historie }. */
+const lvState = () => (S.levels = S.levels || { counts: {}, seen: [], back: false });
+// dokud není dopočítaná historie ze serveru, nezamykat nic (kromě toho, co rodič zamkl ručně)
+const isOpen = id => levelOpen(id, lvState().counts,
+  lvState().back ? S.settings.unlocks : { ...S.settings.unlocks, all: true });
+const lockText = id => levelMissingText(id, lvState().counts);
+/** Dohrané kolo (aspoň polovina správně) v kartě / hře key. */
+function noteDone(key) { const c = lvState().counts; c[key] = (c[key] || 0) + 1; save(); }
+/** Nastavení rodiče jako strop, omezené tím, co je odemčené. */
+function lim() {
+  const s = S.settings;
+  return {
+    addSubMax: isOpen('addsub100') ? s.addSubMax : Math.min(20, s.addSubMax),
+    desitkaMax: isOpen('desitka100') ? s.desitkaMax : 20,
+    clockLevel: Math.min(s.clockLevel || 3, isOpen('clock3') ? 3 : isOpen('clock2') ? 2 : 1),
+  };
+}
+// další úroveň uvnitř karty (jen pokud ji nastavení rodiče vůbec dovolí)
+const NEXT_LEVEL = {
+  desitka: () => (S.settings.desitkaMax > 20 ? ['desitka100'] : []),
+  addsub: () => (S.settings.addSubMax > 20 ? ['addsub100'] : []),
+  clock: () => ['clock2', 'clock3'].slice(0, Math.max(0, (S.settings.clockLevel || 3) - 1)),
+};
+function nextLevelNote(id) {
+  const nx = (NEXT_LEVEL[id] ? NEXT_LEVEL[id]() : []).find(x => !isOpen(x));
+  const t = nx && lockText(nx);
+  return t ? `🔓 ${LEVEL[nx].name}: ${t}` : '';
+}
+/** Zámek na kartě: šedá karta s tím, co ještě chybí (nebo poznámka o další úrovni). */
+function markLocks(root, attr) {
+  $$(`[data-${attr}]`, root).forEach(b => {
+    const id = b.dataset[attr], open = isOpen(id);
+    b.classList.toggle('locked', !open);
+    const old = b.querySelector('.lock-note'); if (old) old.remove();
+    const note = open ? nextLevelNote(id) : `🔒 ${lockText(id) || 'zamčeno rodičem'}`;
+    if (note) b.insertAdjacentHTML('beforeend', `<span class="lock-note">${esc(note)}</span>`);
+  });
+}
+function lockedTap(el) {
+  SFX.wrong();
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+}
+/** Nově odemčené položky (oznámí se jednou). */
+function showUnlocks() {
+  const lv = lvState();
+  if (!lv.back || $('.unlock-pop')) return;
+  const fresh = LEVELS.filter(l => isOpen(l.id) && !lv.seen.includes(l.id));
+  if (!fresh.length) return;
+  lv.seen.push(...fresh.map(l => l.id)); save();
+  const el = document.createElement('div');
+  el.className = 'unlock-pop';
+  el.innerHTML = `<div class="unlock-card"><div class="unlock-big">🔓</div><h3>Odemkl jsi!</h3>
+    <ul>${fresh.map(l => `<li>${esc(l.name)}</li>`).join('')}</ul>
+    <button class="btn btn-primary" type="button">Super! 🎉</button></div>`;
+  el.querySelector('button').onclick = () => el.remove();
+  document.body.appendChild(el);
+  SFX.reward(); confetti(60);
+}
+// Jednou: dohraná kola z historie kol na serveru (kola se tam ukládají od připojení k rodinnému účtu).
+const MODE_OF_NAME = [[/^Přes desítku/i, 'desitka'], [/^Sčítání/i, 'addsub'], [/násob/i, 'mul'], [/^Slovní/i, 'word'],
+  [/hodin|ciferník/i, 'clock'], [/^Míchanice/i, 'mix'], [/^Bonus/i, 'bonus']];
+let backfilling = false;
+async function backfillLevels() {
+  const lv = lvState();
+  if (lv.back || backfilling || !kid()) return;
+  backfilling = true;
+  try {
+    const counts = (await api('/api/device/round-counts', { token: kid().token })).counts || {};
+    const sum = {};
+    for (const [name, n] of Object.entries(counts)) {
+      const m = MODE_OF_NAME.find(([re]) => re.test(name));
+      if (m) sum[m[1]] = (sum[m[1]] || 0) + n;
+    }
+    for (const [k, n] of Object.entries(sum)) lv.counts[k] = Math.max(lv.counts[k] || 0, n);
+    // Obchod se do historie nezapisoval; kdo už si v něm něco koupil nebo vydělal, hrál ho dost.
+    if (S.shop && ((S.shop.owned || []).length || S.shop.cash)) lv.counts.shop20 = Math.max(lv.counts.shop20 || 0, 5);
+    lv.seen = LEVELS.filter(l => isOpen(l.id)).map(l => l.id);   // co je odemčené hned, neoznamovat
+    lv.back = true;
+    save();
+    if (!$('#home').hidden) renderHome();
+  } catch (e) { /* bez připojení: zkusí se příště */ }
+  finally { backfilling = false; }
+}
+
 function weekPlays() {
   const out = {};
   for (let i = 0; i < 7; i++) {
@@ -1381,7 +1471,7 @@ function weekPlays() {
 function playedModes() {
   const seen = new Set([...S.playLog, ...Object.keys(S.lastRound)]);
   for (const d of Object.values(S.days)) for (const k of Object.keys(d.modes || {})) seen.add(k);
-  return BONUS_MODES.filter(m => seen.has(m));
+  return BONUS_MODES.filter(m => seen.has(m) && isOpen(m));
 }
 function dailyBonus() {
   const k = dayKey();
@@ -1431,7 +1521,7 @@ function suggestOther() {
   let to, why;
   if (db.left > 0 && db.mode !== G.mode) { to = db.mode; why = 'dnes je tam bonus 🧩!'; }
   else {
-    const all = [...BONUS_MODES, ...Object.keys(OTHER_GAMES)].filter(k => k !== G.mode);
+    const all = [...BONUS_MODES, ...Object.keys(OTHER_GAMES)].filter(k => k !== G.mode && isOpen(k));
     const min = Math.min(...all.map(k => w[k] || 0));
     to = pick(all.filter(k => (w[k] || 0) === min));
     why = (w[to] || 0) ? 'dlouho jsi ji nehrál.' : 'tento týden jsi ji ještě nehrál.';
@@ -1450,7 +1540,7 @@ function offerBonus() {
   const box = $('#bonusOffer');
   box.hidden = true;
   if (G.mode !== 'bonus' && !G.single && suggestOther()) return;
-  if (!S.settings.bonus || G.mode === 'bonus' || Math.random() * 100 >= S.settings.bonusChance) return;
+  if (!S.settings.bonus || !isOpen('bonus') || G.mode === 'bonus' || Math.random() * 100 >= S.settings.bonusChance) return;
   const types = Object.keys(BANKS).filter(k => S.settings.rewards[k] && bonusAmount(k) > 0 && (!BANKS[k].time || timeLeftToday() >= bonusAmount(k)));
   if (!types.length) return;
   const type = pick(types), amount = bonusAmount(type), b = BANKS[type];
@@ -2178,7 +2268,7 @@ function openCar(id) {
       `<div class="car-part-bar"><span>🧩 Máš <b>${have} z 9</b> dílků. Chybí ${9 - have}.</span>` +
       `<button class="btn btn-primary" type="button" data-play-for>🎯 Hrát o zbytek</button></div>` +
       `<div class="car-part-modes" hidden><p>Vyber si hru. Když spočítáš všechno napoprvé, je auto celé tvoje!</p>` +
-      PLAY_FOR.map(m => `<button class="btn" type="button" data-play-mode="${m}">${esc(MODE_NAME[m])}</button>`).join('') + '</div>'
+      PLAY_FOR.filter(isOpen).map(m => `<button class="btn" type="button" data-play-mode="${m}">${esc(MODE_NAME[m])}</button>`).join('') + '</div>'
       : carCard(c) + `<p class="credit">${carCredit(c)}</p>`);
   el.addEventListener('click', e => {
     if (e.target.closest('a')) return;
@@ -2200,7 +2290,7 @@ document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (go) { if (go.dataset.albumTab) albumTab = go.dataset.albumTab; show(go.dataset.go); return; }
   const mode = e.target.closest('[data-mode]');
-  if (mode) { startGame(mode.dataset.mode); return; }
+  if (mode) { if (!isOpen(mode.dataset.mode)) { lockedTap(mode); return; } startGame(mode.dataset.mode); return; }
   const choice = e.target.closest('#task [data-choice]');
   if (choice) { chooseClock(choice.dataset.choice); return; }
   const k = e.target.closest('#keypad [data-k]');
