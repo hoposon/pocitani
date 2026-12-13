@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-12T22:22">
+  <link rel="stylesheet" href="style.css?v=2026-12-13T17:58">
 </head>
 <body>
 
@@ -22,7 +22,6 @@
   </header>
 
   <div class="kid-switch" id="kidSwitch" hidden></div>
-  <div class="pair-banner" id="pairBanner" hidden></div>
 
   <div class="treasury">
     <button class="chip" data-go="album">💰 <b id="homeMoney">0</b> Kč</button>
@@ -282,70 +281,52 @@
     <h2>Jen pro rodiče</h2>
   </header>
   <form class="gate-form" id="gateForm">
-    <div id="gateMath">
-      <p>Kolik je <b id="gateQ"></b>?</p>
-      <input id="gateA" type="number" inputmode="numeric" autocomplete="off">
-    </div>
-    <div id="gateAcc" hidden>
-      <p>Heslo rodiče</p>
-      <input id="gateEmail" class="wide" type="email" placeholder="e-mail" autocomplete="username">
-      <input id="gatePw" class="wide" type="password" placeholder="heslo" autocomplete="current-password">
-    </div>
+    <p>Heslo rodiče</p>
+    <input id="gateEmail" class="wide" type="email" placeholder="e-mail" autocomplete="username" required>
+    <input id="gatePw" class="wide" type="password" placeholder="heslo" autocomplete="current-password" required>
     <button class="btn btn-primary" type="submit">Vstoupit</button>
     <p class="gate-err" id="gateErr"></p>
   </form>
 </section>
 
-<!-- ============ NASTAVENÍ ============ -->
+<!-- ============ PRVNÍ SPUŠTĚNÍ: přihlášení rodiče ============ -->
+<section id="welcome" class="screen" hidden>
+  <h1>🧮 Počítání</h1>
+  <p class="lead">Nejdřív aplikaci přihlásí rodič. Pak vybere, kdo bude na tomhle zařízení počítat.</p>
+  <div class="settings"><fieldset>
+    <legend>Rodinný účet</legend>
+    <div id="welcomePick"></div>
+  </fieldset></div>
+  <p class="note welcome-invite">Nemáš účet? Účty se zakládají jen na pozvánku: otevři odkaz z pozvánky,
+    zaregistruj se na <a href="rodice.html" target="_blank">stránce pro rodiče</a> a pak se tady přihlas.</p>
+  <p class="app-version">Verze aplikace: <span data-app-version></span></p>
+</section>
+
+<!-- ============ NASTAVENÍ (jen zařízení, zbytek je na stránce pro rodiče) ============ -->
 <section id="settings" class="screen" hidden>
   <header class="sub-head">
     <button class="icon-btn" data-go="home" aria-label="Zpět">←</button>
-    <h2>Nastavení</h2>
-    <a class="btn small parent-link" href="rodice.html" target="_blank">👪 Stránka pro rodiče</a>
+    <h2>Nastavení tabletu</h2>
   </header>
   <div class="settings">
+    <a class="btn btn-primary parent-big" href="rodice.html" target="_blank">👪 Otevřít stránku pro rodiče</a>
+    <p class="note">Odměny, obtížnost, výplaty z konta a přehled toho, co dítěti jde a nejde, jsou na stránce pro rodiče.</p>
     <fieldset>
-      <legend>Konto</legend>
-      <p>💰 Teď: <b id="setMoney">0</b> Kč · celkem vyděláno: <b id="setMoneyTotal">0</b> Kč
-        <button class="btn small" type="button" data-payout="money">Vyplatit</button></p>
-      <p>📺 Teď: <b id="setVideo">0</b> · celkem: <b id="setVideoTotal">0</b>
-        <button class="btn small" type="button" data-payout="video">Vybral</button></p>
-      <p>🎮 Teď: <b id="setGame">0</b> · celkem: <b id="setGameTotal">0</b>
-        <button class="btn small" type="button" data-payout="game">Vybral</button></p>
-    </fieldset>
-    <fieldset>
-      <legend>Statistika</legend>
-      <div id="stats"></div>
-    </fieldset>
-    <fieldset>
-      <legend>Rodinný účet</legend>
+      <legend>Kdo počítá na tomhle zařízení</legend>
       <div id="account"></div>
     </fieldset>
-  </div>
-
-  <form id="settingsForm" class="settings">
-    <div class="settings-fields"></div>
-    <button class="btn btn-primary" type="submit">Uložit</button>
-    <span class="saved" id="savedMsg"></span>
-  </form>
-
-  <div class="settings">
-    <fieldset>
-      <legend>Data</legend>
-      <button class="btn btn-danger" id="btnReset">Smazat všechno (sbírku, konto, statistiky)</button>
-      <p class="app-version">Verze aplikace: <span data-app-version></span></p>
-    </fieldset>
+    <p class="app-version">Verze aplikace: <span data-app-version></span></p>
   </div>
 </section>
 
-<script src="version.js?v=2026-12-12T22:22"></script>
-<script src="word-problems.js?v=2026-12-12T22:22"></script>
-<script src="problems.js?v=2026-12-12T22:22"></script>
-<script src="cars.js?v=2026-12-12T22:22"></script>
-<script src="shared.js?v=2026-12-12T22:22"></script>
-<script src="app.js?v=2026-12-12T22:22"></script>
-<script src="shop-items.js?v=2026-12-12T22:22"></script>
-<script src="clock.js?v=2026-12-12T22:22"></script>
-<script src="games.js?v=2026-12-12T22:22"></script>
+<script src="version.js?v=2026-12-13T17:58"></script>
+<script src="word-problems.js?v=2026-12-13T17:58"></script>
+<script src="problems.js?v=2026-12-13T17:58"></script>
+<script src="cars.js?v=2026-12-13T17:58"></script>
+<script src="shared.js?v=2026-12-13T17:58"></script>
+<script src="app.js?v=2026-12-13T17:58"></script>
+<script src="shop-items.js?v=2026-12-13T17:58"></script>
+<script src="clock.js?v=2026-12-13T17:58"></script>
+<script src="games.js?v=2026-12-13T17:58"></script>
 </body>
 </html>

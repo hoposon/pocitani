@@ -526,17 +526,6 @@ function genForSkill(key, mode) {
   return null;
 }
 
-function skillsHtml() {
-  const list = Object.values(S.skills).filter(s => s.wrong);
-  if (!list.length) return '<p>Zatím nic, co by mu nešlo.</p>';
-  const todo = list.filter(s => s.box < LEARNED).sort((a, b) => a.box - b.box || b.wrong - a.wrong);
-  const done = list.filter(s => s.box >= LEARNED);
-  const dots = s => '●'.repeat(s.box) + '○'.repeat(LEARNED - s.box);
-  return (todo.length ? `<p>Co ještě nejde (● = správně napoprvé, 3× = naučeno):</p><ul class="skills">${todo.slice(0, 20).map(s =>
-    `<li>${esc(s.label)} <span class="dots">${dots(s)}</span> <small>chyb ${s.wrong}</small></li>`).join('')}</ul>` : '<p>Všechno, co mu nešlo, se už naučil. 🎉</p>') +
-    (done.length ? `<p>Naučeno: ${done.map(s => esc(s.label)).join(', ')}</p>` : '');
-}
-
 /* =========================================================
    VYSVĚTLENÍ (jak se to mělo spočítat)
    ========================================================= */
@@ -696,11 +685,13 @@ function hint(t) {
    OBRAZOVKY
    ========================================================= */
 function show(id) {
+  if (!kid()) id = 'welcome';   // bez rodinného účtu se nepočítá: nejdřív přihlásí rodič
   $$('.screen').forEach(s => { s.hidden = s.id !== id; });
   if (id !== 'game' && G) stopTimer();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (id === 'home') renderHome();
   if (id === 'album') renderAlbum();
+  if (id === 'welcome') renderPicker();
   window.scrollTo(0, 0);
 }
 
@@ -729,7 +720,6 @@ function renderHome() {
       `<button class="btn btn-primary" type="button" data-mode="${db.mode}">Hrát ▶</button>`;
   }
   renderKidSwitch();
-  renderPairBanner();
 }
 
 /* =========================================================
@@ -1845,7 +1835,7 @@ async function syncNow() {
     return true;
   } catch (e) {
     S.syncError = String(e.message || e); save();
-    if (e.status === 401) removeKid(id);   // dítě bylo smazané z účtu
+    if (e.status === 401) { removeKid(id); if (!kid()) show('welcome'); }   // dítě bylo smazané z účtu
     return false;
   }
 }
@@ -1899,7 +1889,8 @@ async function unpair() {
   for (const id of kidIds()) localStorage.removeItem(kidKey(id));
   ACC = { kids: {}, active: null }; saveAcc(); parentToken = '';
   localStorage.removeItem(STORE_KEY);
-  S = loadState(); save();
+  S = loadState();
+  show('welcome');
 }
 
 /* ---------- úvodní obrazovka: kdo počítá ---------- */
@@ -1913,71 +1904,54 @@ function renderKidSwitch() {
   $$('[data-kid]', el).forEach(b => b.onclick = () => switchKid(+b.dataset.kid));
 }
 
-let pairFam = null;
-async function renderPairBanner() {
-  const el = $('#pairBanner');
-  if (kidIds().length || !storedParentToken()) { el.hidden = true; return; }
-  try { if (!pairFam) pairFam = await api('/api/family', { token: storedParentToken() }); }
-  catch (e) { if (e.status === 401) localStorage.removeItem(PARENT_TOKEN_KEY); el.hidden = true; return; }
-  if (kidIds().length) { el.hidden = true; return; }
-  const kids = pairFam.children;
-  el.innerHTML = `<b>Kdo bude na tomhle zařízení počítat?</b> <small>(${esc(pairFam.family.name)})</small>
-    <div class="row-btns">${kids.map(c => `<button class="btn" type="button" data-pair="${c.id}">${esc(c.name)}</button>`).join('')
-      || 'Nejdřív přidej dítě na stránce pro rodiče.'}
-      ${kids.length > 1 ? '<button class="btn btn-primary" type="button" data-pair="all">Všechny děti</button>' : ''}</div>`;
-  el.hidden = false;
-  $$('[data-pair]', el).forEach(b => b.onclick = () =>
-    pairWithStored(b.dataset.pair === 'all' ? kids.map(c => c.id) : [+b.dataset.pair]));
-}
 async function pairWithStored(ids) {
   const keep = parentToken;
   parentToken = storedParentToken();
   try { for (const [i, id] of ids.entries()) await pairChild(id, i === 0); } catch (e) { alert(e.message); }
   parentToken = keep;
-  pairFam = null;
   show('home');
 }
 
 /* ---------- nastavení: rodinný účet ---------- */
 function renderAccount() {
   const el = $('#account');
-  if (!el) return;
+  if (!el || !kid()) return;
   const st = S.syncError ? `⚠️ Poslední uložení selhalo: ${esc(S.syncError)}${S.syncQueue.length ? ` Čeká ${S.syncQueue.length} kol.` : ''}`
     : S.lastSync ? `Uloženo na server ${new Date(S.lastSync).toLocaleString('cs-CZ')}.` : '';
-  if (kid()) {
-    const names = kidIds().map(id => esc(ACC.kids[id].name)).join(', ');
-    el.innerHTML = `<p>Na tomhle zařízení počítá: <b>${names}</b>. Teď je vybrané <b>${esc(kid().name)}</b>
-      ${kidIds().length > 1 ? '(přepíná se na úvodní obrazovce, bez hesla)' : ''}.
-      Kola, odměny i nastavení se ukládají do rodinného účtu.</p>
-      <p class="note">${st}</p>
-      <div class="row-btns">
-        <button class="btn small" type="button" id="accSync">Uložit teď</button>
-        <button class="btn small" type="button" id="accKids">Které děti tu počítají</button>
-        <button class="btn small" type="button" id="accLogout">Odhlásit zařízení</button>
-      </div>
-      <div id="accPick"></div>`;
-    $('#accSync').onclick = async () => { $('#accSync').disabled = true; await syncSend(null); renderAccount(); };
-    $('#accKids').onclick = () => renderPicker();
-    $('#accLogout').onclick = async () => {
-      if (!confirm('Odhlásit zařízení? Data zůstanou v účtu, ze zařízení se smažou.')) return;
-      await unpair(); renderAccount(); openSettings();
-    };
-  } else {
-    el.innerHTML = `<p>Zařízení není přihlášené, všechno je uložené jen v něm. Po přihlášení k rodinnému účtu se kola a odměny ukládají na server
-      a uvidíš je na <a href="rodice.html" target="_blank">stránce pro rodiče</a>. Účet založíš tamtéž.</p>
-      <div id="accPick"></div>`;
-    renderPicker();
-  }
+  const names = kidIds().map(id => esc(ACC.kids[id].name)).join(', ');
+  el.innerHTML = `<p>Na tomhle zařízení počítá: <b>${names}</b>. Teď je vybrané <b>${esc(kid().name)}</b>
+    ${kidIds().length > 1 ? '(přepíná se na úvodní obrazovce, bez hesla)' : ''}.</p>
+    <p class="note">${st}</p>
+    <div class="row-btns">
+      <button class="btn small" type="button" id="accSync">Uložit teď</button>
+      <button class="btn small" type="button" id="accKids">Které děti tu počítají</button>
+      <button class="btn small" type="button" id="accLogout">Odhlásit zařízení</button>
+    </div>
+    <div id="accPick"></div>`;
+  $('#accSync').onclick = async () => { $('#accSync').disabled = true; await syncSend(null); renderAccount(); };
+  $('#accKids').onclick = () => renderPicker();
+  $('#accLogout').onclick = async () => {
+    if (!confirm('Odhlásit zařízení? Data zůstanou v účtu, ze zařízení se smažou. Počítat půjde až po novém přihlášení.')) return;
+    await unpair();
+  };
+}
+
+const onWelcome = () => !$('#welcome').hidden;
+// Po změně dětí na zařízení: na úvodní obrazovce zůstat ve výběru, v nastavení obnovit přehled.
+function afterPick() {
+  if (onWelcome()) renderPicker();
+  else { openSettings(); renderPicker(); }
 }
 
 async function renderPicker() {
-  const box = $('#accPick');
+  const box = onWelcome() ? $('#welcomePick') : $('#accPick');
+  if (!box) return;
   if (!parentToken) parentToken = storedParentToken();
   if (!parentToken) {
     box.innerHTML = `<form class="acc-login" id="accLogin">
         <label>E-mail rodiče <input name="email" type="email" autocomplete="username" required></label>
         <label>Heslo <input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn small" type="submit">Přihlásit</button> <span class="gate-err" id="accErr"></span>
+        <button class="btn btn-primary" type="submit">Přihlásit</button> <span class="gate-err" id="accErr"></span>
       </form>`;
     $('#accLogin').onsubmit = async e => {
       e.preventDefault();
@@ -1998,17 +1972,18 @@ async function renderPicker() {
         : `<div>${esc(c.name)} <button class="btn small btn-primary" type="button" data-child="${c.id}">Přidat na zařízení</button></div>`).join('')}</div>
       <form class="acc-login" id="accNew"><label>Nové dítě v rodině <input name="name" type="text" placeholder="jméno" required></label>
         <button class="btn small" type="submit">Založit</button></form>
-      <span class="gate-err" id="accErr"></span>`;
+      <span class="gate-err" id="accErr"></span>
+      ${onWelcome() && kid() ? '<p><button class="btn btn-primary" type="button" data-go="home">▶ Hotovo, začít počítat</button></p>' : ''}`;
     $$('[data-child]', box).forEach(b => b.onclick = async () => {
       b.disabled = true;
-      try { await pairChild(+b.dataset.child, !kid()); openSettings(); renderPicker(); }
+      try { await pairChild(+b.dataset.child, !kid()); afterPick(); }
       catch (err) { $('#accErr').textContent = err.message; b.disabled = false; }
     });
     $$('[data-unpair]', box).forEach(b => b.onclick = async () => {
       const id = +b.dataset.unpair;
       if (!confirm(`Odebrat ${ACC.kids[id].name} z tohoto zařízení? Data zůstanou v účtu.`)) return;
       if (id === ACC.active && !await syncSend(null) && !confirm('Poslední kola se nepodařilo uložit na server. Odebrat i tak?')) return;
-      removeKid(id); openSettings(); renderPicker();
+      removeKid(id); afterPick();
     });
     $('#accNew').onsubmit = async e => {
       e.preventDefault();
@@ -2076,28 +2051,14 @@ function renderAlbum() {
 /* =========================================================
    RODIČE: brána + nastavení
    ========================================================= */
-let gateAnswer = 0;
 function openGate(offline) {
-  const acc = anyKidToken() && !offline && navigator.onLine !== false;
-  $('#gateAcc').hidden = !acc;
-  $('#gateMath').hidden = acc;
-  $('#gateErr').textContent = offline ? 'Bez internetu. Odpověz na příklad.' : '';
-  if (!acc) {
-    const a = rnd(12, 19), b = rnd(12, 19);
-    gateAnswer = a * b;
-    $('#gateQ').textContent = `${a} × ${b}`;
-    $('#gateA').value = '';
-  } else $('#gatePw').value = '';
+  $('#gateErr').textContent = offline || navigator.onLine === false ? 'Bez internetu to nejde. Zkus to, až bude připojení.' : '';
+  $('#gatePw').value = '';
   show('gate');
-  setTimeout(() => $(acc ? ($('#gateEmail').value ? '#gatePw' : '#gateEmail') : '#gateA').focus(), 50);
+  setTimeout(() => $($('#gateEmail').value ? '#gatePw' : '#gateEmail').focus(), 50);
 }
 async function submitGate(e) {
   e.preventDefault();
-  if ($('#gateAcc').hidden) {
-    if (parseInt($('#gateA').value, 10) === gateAnswer) openSettings();
-    else $('#gateErr').textContent = 'To nesedí.';
-    return;
-  }
   $('#gateErr').textContent = 'Ověřuji…';
   try {
     const d = await api('/api/device/unlock', { method: 'POST', body: { email: $('#gateEmail').value, password: $('#gatePw').value }, token: anyKidToken() });
@@ -2111,37 +2072,8 @@ async function submitGate(e) {
 }
 
 function openSettings() {
-  fillSettingsForm($('#settingsForm'), S.settings);
   renderAccount();
-  $('#savedMsg').textContent = '';
-  renderParentInfo();
   show('settings');
-}
-
-function renderParentInfo() {
-  $('#setMoney').textContent = kcNum(S.money);
-  $('#setMoneyTotal').textContent = kcNum(S.moneyTotal);
-  $('#setVideo').textContent = fmtTime(S.video);
-  $('#setVideoTotal').textContent = fmtTime(S.videoTotal);
-  $('#setGame').textContent = fmtTime(S.game);
-  $('#setGameTotal').textContent = fmtTime(S.gameTotal);
-  const st = S.stats;
-  const pct = st.tasks ? Math.round(100 * st.first / st.tasks) : 0;
-  const top = Object.entries(S.errors).sort((a, b) => b[1] - a[1]).slice(0, 12);
-  $('#stats').innerHTML = `<p>Kol: <b>${st.rounds}</b> · příkladů: <b>${st.tasks}</b> · napoprvé: <b>${pct} %</b>
-    · napodruhé: <b>${st.second}</b> · nevyšlo: <b>${st.failed}</b></p>
-    <p>🔥 Série: <b>${streak()}</b> ${plural(streak(), ['den', 'dny', 'dní'])} (nejdelší ${S.best.streak}) · nejvíc příkladů za den: <b>${S.best.day}</b></p>
-    ${skillsHtml()}
-    ${top.length ? `<p>Nejčastější chybné příklady:</p><ul class="errs">${top.map(([k, v]) => `<li>${esc(k)} <b>${v}×</b></li>`).join('')}</ul>` : ''}`;
-}
-
-function saveSettings(e) {
-  e.preventDefault();
-  S.settings = readSettingsForm($('#settingsForm'), S.settings);
-  if (kid()) { kid().settingsDirty = true; kid().settingsEditedAt = Date.now(); kid().name = S.settings.name; saveAcc(); }
-  save();
-  $('#savedMsg').textContent = 'Uloženo ✓';
-  if (kid()) syncSend(null).then(ok => { if (!ok) $('#savedMsg').textContent = 'Uloženo v tabletu ✓ (na server až bude připojení)'; renderAccount(); });
 }
 
 /* =========================================================
@@ -2218,26 +2150,6 @@ $('#btnHome').onclick = () => show('home');
 $('#btnParent').onclick = () => openGate();
 $('#gateForm').onsubmit = submitGate;
 $('#gateEmail').value = localStorage.getItem('pocitani-parent-email') || '';
-$('#settingsForm').onsubmit = saveSettings;
-$$('[data-payout]').forEach(btn => {
-  btn.onclick = () => {
-    const k = btn.dataset.payout, b = BANKS[k];
-    if (!S[k]) return;
-    const v = prompt(b.time ? `Kolik minut vybral? Na kontě je ${b.fmt(S[k])}.` : `Kolik Kč vybral? Na kontě je ${b.fmt(S[k])}.`,
-      b.time ? Math.round(S[k] / 6) / 10 : kcNum(S[k]));
-    if (v === null) return;
-    const x = parseFloat(String(v).replace(',', '.'));
-    if (!Number.isFinite(x) || x <= 0) return;
-    S[k] = Math.max(0, roundKc(S[k] - (b.time ? Math.round(x * 60) : roundKc(x)))); save(); renderParentInfo(); syncSend(null);
-  };
-});
-$('#btnReset').onclick = () => {
-  if (!confirm('Opravdu smazat sbírku, pokladničku, poukázky i statistiky? Nastavení zůstane.')) return;
-  const settings = S.settings;
-  localStorage.removeItem(storeKey());
-  S = loadState(); S.settings = settings; save(); renderParentInfo(); syncSend(null);
-};
-
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 show('home');
 // Odkaz „Počítat jako …“ ze stránky pro rodiče: rodice.html → ./#pair=ID

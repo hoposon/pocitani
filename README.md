@@ -23,7 +23,7 @@ Všechno se ukládá do `localStorage` v zařízení.
 - Napoprvé = ⭐⭐ a zlaté písmenko, napodruhé = ⭐ a stříbrné písmenko, nevyšlo = `?` v hesle.
 - Na konci se zadá heslo (chybějící písmenka se dají uhodnout) a otevře se dárek. Druh odměny je náhodný:
   - **peníze** do pokladničky (poměrně k hvězdičkám, max. nastavitelné),
-  - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 30 s za kolo, počítá se po 5 vteřinách; denní strop YouTube + hraní dohromady výchozí 10 minut, pak padají jiné odměny; rodič čas v nastavení odečte, když ho Hugo vybere),
+  - **čas na YouTube** a **čas na hraní** na konto (výchozí max. 30 s za kolo, počítá se po 5 vteřinách; denní strop YouTube + hraní dohromady výchozí 10 minut, pak padají jiné odměny; rodič čas na stránce pro rodiče odečte, když ho Hugo vybere),
   - **skládačka**: dílky supersportu (0–3 za kolo podle výsledku), po 9 dílcích je auto v garáži,
   - **hádanka** (za ≥ 40 %, za bezchybné kolo dvě),
   - **nálepka** do alba (obyčejná / vzácná / zlatá podle výsledku),
@@ -35,7 +35,7 @@ Všechno se ukládá do `localStorage` v zařízení.
 - **Co mu nejde, se vrací.** Každý příklad patří k dovednosti (7 × 8, 13 − 8 přes desítku, přechod přes stovku).
   Po chybě se dovednost vrací v dalších kolech v obměnách (8 × 7, 56 : 7, 53 − 8). Naučeno je po 3 správných
   odpovědích napoprvé za sebou, rozložených v čase (hned, další den, za 3 dny); po týdnu přijde ještě kontrola.
-  Opakování tvoří nejvýš 40 % kola. Seznam „Co ještě nejde“ je v nastavení pro rodiče.
+  Opakování tvoří nejvýš 40 % kola. Seznam „Co ještě nejde“ je na stránce pro rodiče.
 - **Série a srovnání se sebou**: na úvodní obrazovce dny v řadě a kolik spočítal minule; po kole srovnání
   s minulým kolem (napoprvé, průměrný čas) a s minulým dnem.
 - **Velký cíl** (volitelný): hvězdičky ze všech kol se sčítají do jedné větší odměny, třeba výletu.
@@ -66,7 +66,7 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
 
 - **Sčítání a odčítání** jde nejvýš do 100. Příklady do 500 jsou **bonusové**: bez rozkladu a bez časovače,
   mají vlastní dlaždici (normální kolo s heslem a odměnou) a po kole se občas (výchozí 40 %) nabídne
-  jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 30 s). Nastavuje se v nastavení pro rodiče.
+  jeden bonusový příklad navíc za extra odměnu (výchozí 2 Kč nebo 30 s). Nastavuje se na stránce pro rodiče.
 - **Hry s čísly** ([games.js](games.js)), bez odměn, jen rekordy a srovnání s minulou hrou:
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
@@ -106,15 +106,15 @@ node tools/check-word-problems.js
 
 ## Rodinné účty
 
-Volitelné. Bez přihlášení aplikace funguje jako dřív, jen v tom jednom prohlížeči.
+Povinné. Při prvním spuštění se aplikace zeptá na přihlášení rodiče a teprve pak se dá počítat.
 
 - **Rodina** = rodiče (e-mail + heslo) a děti (jen jméno, nepřihlašují se). Registrace je jen na pozvánku
   od správce, na [stránce pro rodiče](rodice.html). Tam se přidávají další rodiče a děti.
-- **Tablet** přihlásí rodič jednou: v aplikaci *Pro rodiče → Rodinný účet* (nebo stačí být přihlášený
-  na stránce pro rodiče ve stejném prohlížeči) a vybrat, které děti na něm budou počítat.
+- **Tablet** přihlásí rodič jednou: na úvodní obrazovce aplikace (nebo stačí být přihlášený
+  na stránce pro rodiče ve stejném prohlížeči) a vybere, které děti na něm budou počítat.
   Je-li jich víc, přepínají se na úvodní obrazovce v „Kdo počítá?“, bez hesla a i bez internetu;
-  každé dítě má svoje data zvlášť. Do nastavení se vstupuje heslem rodiče
-  (bez internetu příkladem typu 17 × 13). Heslo se v tabletu neukládá.
+  každé dítě má svoje data zvlášť. Do nastavení tabletu se vstupuje heslem rodiče (jen s internetem).
+  Heslo se v tabletu neukládá.
 - **Stránka pro rodiče** (`rodice.html`): konto odměn s vyplácením, přehled, co mu nejde, poslední kola
   a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplata z konta se na tabletu odečte při příštím připojení.
 - **Bez internetu** se kola ukládají v tabletu a odešlou se, až bude připojení.
@@ -174,9 +174,9 @@ leží ve složce `cars/`, autoři a licence jsou u každého auta v garáži a 
 
 ## Pro rodiče
 
-Ozubené kolečko vpravo nahoře, odemyká se heslem rodiče (nepřihlášený tablet příkladem typu 17 × 13). Najdeš tam:
-nastavení obtížnosti, času, odměn, vlastní poukázky a hesla, vyplacení pokladničky, statistiku chyb a rodinný účet.
-Totéž a víc je na [stránce pro rodiče](rodice.html).
+Všechno nastavení (obtížnost, čas, odměny, vlastní poukázky a hesla), vyplácení z konta a přehled chyb
+je na [stránce pro rodiče](rodice.html). Ozubené kolečko v aplikaci (heslo rodiče) má jen věci tabletu:
+které děti na něm počítají, uložit teď, odhlásit zařízení a odkaz na stránku pro rodiče.
 
 ## Lokální spuštění
 
