@@ -291,9 +291,21 @@ route('POST', '/api/device/sync', async ({ req, db, body }) => {
     stmts.push(db.prepare('INSERT OR IGNORE INTO rounds (child_id, uid, at, data) VALUES (?, ?, ?, ?)')
       .bind(c.id, str(r.uid, 64), +r.at || now(), JSON.stringify(r.data || {})));
   }
+  // Stav dítěte: nový klient posílá baseStateAt (verzi stavu, ze které jeho data vycházejí). Když mezitím
+  // uložilo jiné zařízení, stav se nepřepíše; server vrátí svůj stav a zařízení si změny sloučí a pošle znovu.
+  // Starý klient (bez baseStateAt) přepisuje jako dřív.
+  const versioned = body.baseStateAt !== undefined;
+  let stateAt = c.state_at, stateIdx = -1;
   if (body.state && typeof body.state === 'object') {
-    stmts.push(db.prepare('UPDATE children SET state = ?, summary = ?, state_at = ? WHERE id = ?')
-      .bind(JSON.stringify(body.state), JSON.stringify(body.summary || null), now(), c.id));
+    stateAt = Math.max(now(), (c.state_at || 0) + 1);
+    if (versioned) {
+      stateIdx = stmts.length;
+      stmts.push(db.prepare('UPDATE children SET state = ?, summary = ?, state_at = ? WHERE id = ? AND state_at = ?')
+        .bind(JSON.stringify(body.state), JSON.stringify(body.summary || null), stateAt, c.id, +body.baseStateAt || 0));
+    } else {
+      stmts.push(db.prepare('UPDATE children SET state = ?, summary = ?, state_at = ? WHERE id = ?')
+        .bind(JSON.stringify(body.state), JSON.stringify(body.summary || null), stateAt, c.id));
+    }
   }
   let settingsAt = c.settings_at;
   if (body.settings && typeof body.settings === 'object' && +body.settingsAt > c.settings_at) {
@@ -307,8 +319,15 @@ route('POST', '/api/device/sync', async ({ req, db, body }) => {
     stmts.push(db.prepare(`UPDATE payouts SET applied_at = ? WHERE id IN (${payouts.map(() => '?').join(',')})`)
       .bind(now(), ...payouts.map(p => p.id)));
   }
-  if (stmts.length) await db.batch(stmts);
+  const res = stmts.length ? await db.batch(stmts) : [];
   const out = { payouts, settingsAt };
+  if (versioned) {
+    if (stateIdx >= 0 && res[stateIdx].meta.changes === 1) out.stateAt = stateAt;
+    else {
+      const cur = await db.prepare('SELECT state, state_at FROM children WHERE id = ?').bind(c.id).first();
+      out.conflict = true; out.state = parseJson(cur.state); out.stateAt = cur.state_at;
+    }
+  }
   if (c.settings_at > (+body.knownSettingsAt || 0) && settingsAt === c.settings_at) out.settings = parseJson(c.settings);
   return out;
 });

@@ -1793,6 +1793,66 @@ const storedParentToken = () => localStorage.getItem(PARENT_TOKEN_KEY) || '';
 const kidIds = () => Object.keys(ACC.kids).map(Number);
 const anyKidToken = () => (Object.values(ACC.kids)[0] || {}).token || '';
 
+/* ---------- slučování stavu z víc zařízení ----------
+   Každé zařízení si pamatuje „základ“ = stav dítěte, jak byl na serveru, když se naposledy shodli
+   (localStorage pocitani-kid-ID-base, verze k.stateAt). Když mezitím uložilo jiné zařízení, server stav
+   nepřepíše a vrátí svůj. Pak se sloučí: co se u nás od základu nezměnilo, vezme se ze serveru; co se
+   změnilo jen u nás, zůstane naše; čísla, která se změnila na obou, se sečtou (peníze, počty příkladů,
+   nálepky, dílky…). Rekordy (best) = lepší z obou, „naposledy“ (last, lastRound) = naše.
+   Sloučený stav se hned pošle znovu. */
+// MERGE-START
+function mergeKid(base, local, server, path = '') {
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  if (eq(local, base)) return clone(server);
+  if (eq(server, base)) return clone(local);
+  if (local === undefined) return undefined;          // u nás smazané (např. dokončené rozdělané auto)
+  if (server === undefined || server === null) return clone(local);
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (typeof local === 'number' && typeof server === 'number') {
+    if (/(^|\.)last(\.|$)|^lastRound/.test(path)) return local;
+    if (/(^|\.)best(\.|$)/.test(path)) return Math.max(local, server);
+    const b = typeof base === 'number' ? base : 0;
+    return Math.round((server + local - b) * 100) / 100;
+  }
+  if (Array.isArray(local) && Array.isArray(server)) {
+    const bs = Array.isArray(base) ? base : [];
+    const keyOf = x => (isObj(x) ? (x.uid ?? x.date ?? x.id ?? JSON.stringify(x)) : JSON.stringify(x));
+    const bMap = new Map(bs.map(x => [keyOf(x), x]));
+    const lMap = new Map(local.map(x => [keyOf(x), x]));
+    const out = [], seen = new Set();
+    for (const x of server) {
+      const k = keyOf(x);
+      if (bMap.has(k) && !lMap.has(k)) continue;                     // u nás odebrané
+      const l = lMap.get(k);
+      out.push(l !== undefined && !eq(l, bMap.get(k)) ? clone(l) : clone(x));
+      seen.add(k);
+    }
+    for (const x of local) { const k = keyOf(x); if (!seen.has(k) && !bMap.has(k)) { out.push(clone(x)); seen.add(k); } }
+    return out;
+  }
+  if (isObj(local) && isObj(server)) {
+    if (/^drive\.best\.[^.]+$/.test(path)) return clone((local.time || 1e9) <= (server.time || 1e9) ? local : server);
+    const out = {};
+    for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {
+      const v = mergeKid(isObj(base) ? base[k] : undefined, local[k], server[k], path ? `${path}.${k}` : k);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  return clone(local);
+}
+// MERGE-END
+const baseKey = id => `${kidKey(id)}-base`;
+function loadBase(id) { try { return JSON.parse(localStorage.getItem(baseKey(id))); } catch (e) { return null; } }
+const saveBase = (id, st) => localStorage.setItem(baseKey(id), JSON.stringify(st));
+/** Převezme sloučený stav; nastavení, frontu neodeslaných kol a stav synchronizace nechá zařízení. */
+function adoptState(st) {
+  const keep = { settings: S.settings, syncQueue: S.syncQueue, syncError: S.syncError, lastSync: S.lastSync };
+  localStorage.setItem(storeKey(), JSON.stringify({ ...st, ...keep }));
+  S = loadState();
+}
+
 function syncState() {
   const st = JSON.parse(JSON.stringify(S));
   delete st.syncQueue; delete st.settings; delete st.syncError; delete st.lastSync;
@@ -1811,14 +1871,16 @@ function syncSend(row) {
   return syncing;
 }
 // Ukládá vždy aktivní dítě. Přepnutí dítěte počká, než doběhne (switchKid).
-async function syncNow() {
+async function syncNow(tries = 0) {
   const id = ACC.active, k = kid();
   const sent = S.syncQueue.slice();
+  const state = syncState();
   const body = {
     rounds: sent.filter(r => r.uid),
-    state: syncState(),
+    state,
     summary: { summary: syncSummary(), skills: syncSkills() },
     knownSettingsAt: k.settingsAt || 0,
+    baseStateAt: k.stateAt || 0,
   };
   if (k.settingsDirty) { body.settings = S.settings; body.settingsAt = k.settingsEditedAt || Date.now(); }
   try {
@@ -1828,10 +1890,24 @@ async function syncNow() {
     if (d.settings) { S.settings = mergeSettings(d.settings); k.settingsDirty = false; }
     k.settingsAt = d.settingsAt;
     k.name = S.settings.name || k.name;
+    if (d.conflict) {
+      // mezitím ukládalo jiné zařízení: sloučit naše změny do jeho stavu
+      const server = d.state || {};
+      let base = loadBase(id);
+      // zařízení z doby před slučováním nemá základ: vyhraje to, kde se spočítalo víc příkladů
+      if (!base) base = ((state.stats || {}).tasks || 0) >= ((server.stats || {}).tasks || 0) ? server : state;
+      adoptState(mergeKid(base, syncState(), server));
+      saveBase(id, server);
+      k.stateAt = d.stateAt;
+    } else if (d.stateAt !== undefined) {
+      saveBase(id, state);
+      k.stateAt = d.stateAt;
+    }
     for (const p of d.payouts || []) if (p.kind in BANKS) S[p.kind] = Math.max(0, roundKc(S[p.kind] - p.amount));
     S.lastSync = Date.now(); S.syncError = '';
     saveAcc(); save();
     if (!$('#home').hidden) renderHome();
+    if (d.conflict && tries < 3) return syncNow(tries + 1);   // poslat sloučený stav
     if ((d.payouts || []).length) await syncNow(); // poslat stav už po odečtení
     return true;
   } catch (e) {
@@ -1855,6 +1931,7 @@ async function switchKid(id) {
 function removeKid(id) {
   delete ACC.kids[id];
   localStorage.removeItem(kidKey(id));
+  localStorage.removeItem(baseKey(id));
   if (ACC.active === id) ACC.active = kidIds()[0] || null;
   saveAcc();
   S = loadState();
@@ -1877,7 +1954,9 @@ async function pairChild(childId, activate = true) {
     }
   }
   ACC.kids[c.id] = known ? { ...known, token: d.token, name: c.name }
-    : { token: d.token, name: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now() };
+    : { token: d.token, name: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now(),
+        stateAt: c.state ? c.stateAt : 0 };
+  if (!known && c.state) saveBase(c.id, c.state);
   // nastavení ze serveru (nové dítě bez nastavení dostane výchozí a nahraje je)
   const prev = ACC.active;
   ACC.active = c.id;
@@ -1891,7 +1970,7 @@ async function pairChild(childId, activate = true) {
 
 async function unpair() {
   if (!await syncSend(null) && !confirm('Nepodařilo se uložit poslední data na server. Odhlásit i tak?')) return;
-  for (const id of kidIds()) localStorage.removeItem(kidKey(id));
+  for (const id of kidIds()) { localStorage.removeItem(kidKey(id)); localStorage.removeItem(baseKey(id)); }
   ACC = { kids: {}, active: null }; saveAcc(); parentToken = '';
   localStorage.removeItem(STORE_KEY);
   S = loadState();

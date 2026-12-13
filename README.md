@@ -120,6 +120,10 @@ Povinné. Při prvním spuštění se aplikace zeptá na přihlášení rodiče 
 - **Stránka pro rodiče** (`rodice.html`): konto odměn s vyplácením, přehled, co mu nejde, poslední kola
   a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplata z konta se na tabletu odečte při příštím připojení.
 - **Bez internetu** se kola ukládají v tabletu a odešlou se, až bude připojení.
+- **Víc zařízení u jednoho dítěte** (tablet a počítač): každé zařízení si pamatuje verzi stavu, ze které vychází.
+  Když mezitím ukládalo jiné zařízení, server stav nepřepíše a vrátí svůj; zařízení si do něj sloučí svoje změny
+  (peníze, příklady, nálepky a dílky se sečtou, rekordy = lepší z obou) a pošle znovu. Zařízení z doby před
+  slučováním při prvním uložení: vyhraje stav, ve kterém je spočítáno víc příkladů.
 - **Zapomenuté heslo** zatím nastaví správce v sekci *Správa* na stránce pro rodiče (první registrovaný rodič je správce).
 
 ### Backend
