@@ -532,3 +532,32 @@ body.fx-shake { animation: shake .12s linear 5; }
 #welcome .lead { text-align: center; }
 .welcome-invite { max-width: 640px; margin: 12px auto; text-align: center; }
 .parent-big { display: block; text-align: center; text-decoration: none; font-size: 1.2rem; margin: 8px 0; }
+
+/* Jízda */
+.drv-task { flex: 1; text-align: center; font-size: 2rem; font-weight: 800; }
+.drv-task .q { color: var(--blue); }
+.drv-setup h3 { margin: 14px 0 8px; }
+.drv-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.drv-pick { background: var(--card); border-radius: 14px; padding: 6px; box-shadow: var(--shadow); display: grid; gap: 4px; text-align: center; border: 3px solid transparent; }
+.drv-pick.sel { border-color: #ff7b00; }
+.drv-photo { display: block; aspect-ratio: 3 / 2; border-radius: 10px; background: #ddd center / cover no-repeat; }
+.drv-photo.big { width: min(420px, 90%); margin: 0 auto 8px; }
+.drv-kinds .btn { display: grid; gap: 2px; }
+.drv-kinds small { font-weight: 400; font-size: .85rem; }
+.drv-road { position: relative; height: min(60vh, 560px); background: #5b5f66; border-left: 14px solid #6ab04c; border-right: 14px solid #6ab04c; border-radius: 14px; overflow: hidden; cursor: pointer; touch-action: manipulation; }
+.drv-line { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: repeating-linear-gradient(to bottom, #fff 0 40px, transparent 40px 80px); opacity: .8; }
+.drv-gate { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 4%; gap: 4%; height: 3.2rem; }
+.drv-gate span { display: grid; place-items: center; background: #fff; border-radius: 12px; font-size: 1.8rem; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+.drv-gate:not(.cur) { opacity: .45; }
+.drv-gate.cur span { outline: 3px solid #ffb703; }
+.drv-finish { position: absolute; left: 0; right: 0; height: 18px; background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
+.drv-car { position: absolute; top: 72%; width: 29%; aspect-ratio: 3 / 2; left: 35.3%; background: #ddd center / cover no-repeat; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 6px 14px rgba(0,0,0,.4); transition: left .18s ease-out; }
+.drv-car.bump { animation: drvBump .4s; }
+@keyframes drvBump { 25% { transform: translateX(-6px) rotate(-3deg); } 75% { transform: translateX(6px) rotate(3deg); } }
+.drv-prog { position: absolute; right: 4px; top: 30px; bottom: 10px; width: 8px; background: rgba(255,255,255,.35); border-radius: 4px; }
+.drv-flag { position: absolute; top: -26px; left: -8px; font-size: 1.1rem; }
+.drv-mark { position: absolute; left: -9px; font-size: 1.1rem; transform: translateY(50%); }
+.drv-mark[hidden] { display: none; }
+#drvGhost { opacity: .7; }
+.drv-ctrl .btn { font-size: 2rem; min-width: 120px; }
+#drvEnd { text-align: center; }

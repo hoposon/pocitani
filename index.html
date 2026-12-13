@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-13T18:00">
+  <link rel="stylesheet" href="style.css?v=2026-12-13T18:11">
 </head>
 <body>
 
@@ -178,6 +178,10 @@
       <span class="mode-emoji">🧺</span><span class="mode-title">Tržnice</span>
       <span class="mode-sub">Kupuje se po kusech: 6 vajec po 4 Kč (násobilka)</span>
     </button>
+    <button class="mode" data-play="drive">
+      <span class="mode-emoji">🏎️</span><span class="mode-title">Jízda</span>
+      <span class="mode-sub">Jeď svým autem do pruhu se správným výsledkem. Ujedeš duchovi?</span><span class="best" id="drvBest"></span>
+    </button>
     <button class="mode" data-go="store" id="storeTile">
       <span class="mode-emoji">🏬</span><span class="mode-title">Můj obchod</span>
       <span class="mode-sub">Za tržbu kup nové zboží a vybavení</span><span class="best" id="storeCash"></span>
@@ -195,6 +199,26 @@
   <div class="msg" id="tilesMsg"></div>
   <div class="tiles-board" id="tilesBoard"></div>
   <div class="game-end" id="tilesEnd" hidden></div>
+</section>
+
+<section id="drive" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="drv-task" id="drvTask"></div>
+    <div class="score"><span id="drvScore"></span><br><small id="drvTime"></small></div>
+  </header>
+  <div class="drv-setup" id="drvSetup"></div>
+  <div id="drvRide" hidden>
+    <div class="msg" id="drvMsg"></div>
+    <div class="drv-road" id="drvRoad">
+      <div class="drv-line" style="left:33.333%"></div><div class="drv-line" style="left:66.666%"></div>
+      <div id="drvGates"></div>
+      <div class="drv-car" id="drvCar"></div>
+      <div class="drv-prog"><span class="drv-flag">🏁</span><span class="drv-mark" id="drvGhost">👻</span><span class="drv-mark" id="drvMe">🚗</span></div>
+    </div>
+    <div class="row-btns drv-ctrl"><button class="btn" type="button" id="drvLeft" aria-label="Doleva">◀</button><button class="btn" type="button" id="drvRight" aria-label="Doprava">▶</button></div>
+  </div>
+  <div class="game-end" id="drvEnd" hidden></div>
 </section>
 
 <section id="shop" class="screen" hidden>
@@ -294,14 +318,15 @@
   </div>
 </section>
 
-<script src="version.js?v=2026-12-13T18:00"></script>
-<script src="word-problems.js?v=2026-12-13T18:00"></script>
-<script src="problems.js?v=2026-12-13T18:00"></script>
-<script src="cars.js?v=2026-12-13T18:00"></script>
-<script src="shared.js?v=2026-12-13T18:00"></script>
-<script src="app.js?v=2026-12-13T18:00"></script>
-<script src="shop-items.js?v=2026-12-13T18:00"></script>
-<script src="clock.js?v=2026-12-13T18:00"></script>
-<script src="games.js?v=2026-12-13T18:00"></script>
+<script src="version.js?v=2026-12-13T18:11"></script>
+<script src="word-problems.js?v=2026-12-13T18:11"></script>
+<script src="problems.js?v=2026-12-13T18:11"></script>
+<script src="cars.js?v=2026-12-13T18:11"></script>
+<script src="shared.js?v=2026-12-13T18:11"></script>
+<script src="app.js?v=2026-12-13T18:11"></script>
+<script src="shop-items.js?v=2026-12-13T18:11"></script>
+<script src="clock.js?v=2026-12-13T18:11"></script>
+<script src="drive.js?v=2026-12-13T18:11"></script>
+<script src="games.js?v=2026-12-13T18:11"></script>
 </body>
 </html>

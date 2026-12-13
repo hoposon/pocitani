@@ -71,6 +71,11 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Desítky / Stovky**: za minutu najít co nejvíc dvojic, které dají 10 (nebo 100). Ve Stovkách nejsou kulaté
     desítky; prvních 5 dvojic končí na pětku (35 + 65), pak libovolné (37 + 63); stejné číslo nejvýš dvakrát.
   - **Obchod / Velký obchod**: spočítat, kolik nákup stojí, a vrátit zákazníkovi (do 20 a do 100 Kč).
+  - **Jízda** ([drive.js](drive.js)): auto z garáže (jeho fotka) jede po silnici se třemi pruhy. Nahoře je příklad
+    (přes desítku, sčítání a odčítání, nebo násobilka podle nastavení dítěte), proti autu jedou brány se třemi čísly.
+    Přejet do pruhu se správným výsledkem (klepnutím na pruh, šipkami ◀ ▶) = zrychlení a ⭐, špatně = zpomalení
+    a ukáže se správný výsledek. 12 bran, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
+    Čas na přečtení příkladu nastavuje rodič (*Hry s čísly: Jízda*, výchozí 8 s).
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:

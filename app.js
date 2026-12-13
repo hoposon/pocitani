@@ -192,6 +192,7 @@ function loadState() {
     riddles: s.riddles || [],
     playLog: s.playLog || [],          // posledních pár her (klíče režimů a her)
     dailyBonus: s.dailyBonus || null,  // { day, mode, left }: dnešní bonusová hra
+    drive: s.drive || null,            // Jízda: auto, příklady, rekordy a duch (drive.js)
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
     syncError: s.syncError || '',
@@ -1358,7 +1359,7 @@ function revealReward(got, max) {
    dílek auta (nebo nálepka) navíc. Když hraje potřetí za sebou totéž, místo bonusového příkladu
    se nabídne jiná hra. */
 const BONUS_MODES = ['desitka', 'addsub', 'mul', 'word', 'clock'];
-const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice' };
+const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', drive: 'Jízda' };
 const BONUS_ROUNDS = 2;
 const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || ({ quartet: 'Autokvarteto' })[k] || k;   // quartet: zrušená hra, ve starých záznamech
 function notePlay(key) {
@@ -1869,7 +1870,11 @@ async function pairChild(childId, activate = true) {
     if (c.state) localStorage.setItem(kidKey(c.id), JSON.stringify(c.state));
     else if (first && localStorage.getItem(STORE_KEY)) localStorage.setItem(kidKey(c.id), localStorage.getItem(STORE_KEY)); // první dítě převezme data nepřihlášeného zařízení
     else localStorage.removeItem(kidKey(c.id));
-    if (first) localStorage.removeItem(STORE_KEY);
+    if (first && localStorage.getItem(STORE_KEY)) {
+      // data nepřihlášeného tabletu nemazat: když dítě už má stav na serveru, nechat je jako zálohu
+      if (c.state) localStorage.setItem(`${STORE_KEY}-zaloha-${Date.now()}`, localStorage.getItem(STORE_KEY));
+      localStorage.removeItem(STORE_KEY);
+    }
   }
   ACC.kids[c.id] = known ? { ...known, token: d.token, name: c.name }
     : { token: d.token, name: c.name, settingsAt: c.settingsAt, settingsDirty: !c.settings, settingsEditedAt: Date.now() };

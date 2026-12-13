@@ -56,6 +56,7 @@ const DEFAULT_SETTINGS = {
   shopUpgrades: true,  // Obchod: tržba → pokladna → vybavení
   shopQueue: false,    // Obchod: trpělivost zákazníků (časový tlak)
   shopTip: true,       // Obchod: dýško za rychlé obsloužení (časovač)
+  driveSec: 8,         // Jízda: vteřin na přečtení příkladu (vzdálenost mezi branami)
   moneyMax: 2,
   videoSec: 30,
   gameSec: 30,
@@ -146,6 +147,11 @@ const SETTINGS_FORM_HTML = `
     </fieldset>
 
     <fieldset>
+      <legend>Hry s čísly: Jízda</legend>
+      <label>Čas na přečtení příkladu (s, 4–20) <input name="driveSec" type="number" min="4" max="20" step="1"></label>
+    </fieldset>
+
+    <fieldset>
       <legend>Odměny</legend>
       <label class="check"><input name="rw_money" type="checkbox"> Peníze do pokladničky</label>
       <label>Maximum za kolo (Kč) <input name="moneyMax" type="number" min="0" max="100"></label>
@@ -192,6 +198,7 @@ function fillSettingsForm(f, s) {
   f.shopUpgrades.checked = s.shopUpgrades;
   f.shopQueue.checked = s.shopQueue;
   f.shopTip.checked = s.shopTip;
+  f.driveSec.value = s.driveSec;
   f.moneyMax.value = s.moneyMax;
   f.videoMax.value = s.videoSec / 60;
   f.bonus.checked = s.bonus;
@@ -242,6 +249,7 @@ function readSettingsForm(f, prev) {
     shopUpgrades: f.shopUpgrades.checked,
     shopQueue: f.shopQueue.checked,
     shopTip: f.shopTip.checked,
+    driveSec: clamp(f.driveSec.value, 4, 20, 8),
     moneyMax: clamp(f.moneyMax.value, 0, 100, 2),
     videoSec: minToSec(f.videoMax.value, 30),
     gameSec: minToSec(f.gameMax.value, 30),
