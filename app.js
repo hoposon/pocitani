@@ -1358,9 +1358,9 @@ function revealReward(got, max) {
    dílek auta (nebo nálepka) navíc. Když hraje potřetí za sebou totéž, místo bonusového příkladu
    se nabídne jiná hra. */
 const BONUS_MODES = ['desitka', 'addsub', 'mul', 'word', 'clock'];
-const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', quartet: 'Autokvarteto' };
+const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice' };
 const BONUS_ROUNDS = 2;
-const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || k;
+const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || ({ quartet: 'Autokvarteto' })[k] || k;   // quartet: zrušená hra, ve starých záznamech
 function notePlay(key) {
   const d = today();
   d.modes = d.modes || {};
@@ -2022,7 +2022,7 @@ function renderAlbum() {
     const owned = CARS.filter(c => S.cars[c.id]).length;
     const part = CARS.filter(c => !S.cars[c.id] && piecesOf(c.id).length).length;
     const old = SCENES.filter(sc => S.scenes[sc.id]);
-    body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut${owned >= 3 ? ' (zahraj si s nimi Autokvarteto v Hrách s čísly)' : ''}${part ? ` a ${part} ${plural(part, ['rozdělané', 'rozdělaná', 'rozdělaných'])} 🧩 – klepni na ${part === 1 ? 'něj' : 'ně'} a hraj o zbytek` : ''}. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
+    body.innerHTML = `<p class="album-count">V garáži máš ${owned} z ${CARS.length} aut${part ? ` a ${part} ${plural(part, ['rozdělané', 'rozdělaná', 'rozdělaných'])} 🧩 – klepni na ${part === 1 ? 'něj' : 'ně'} a hraj o zbytek` : ''}. Auto získáš ze skládačky nebo z tajného auta, když spočítáš všechno napoprvé.</p>` +
       ['common', 'rare', 'legend', 'mythic'].filter(t => CARS.some(c => c.tier === t)).map(t => `<h3>${TIER[t].icon} ${TIER[t].label}</h3><div class="car-grid">` +
         CARS.filter(c => c.tier === t).map(c => S.cars[c.id]
           ? `<figure class="car-zoomable" data-car="${c.id}">${carCard(c)}<figcaption class="credit">${carCredit(c)}</figcaption></figure>`
