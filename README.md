@@ -77,6 +77,10 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     čísly, jeden po druhém v různých pruzích a vždy aspoň 1,6 s od sebe: správný sebrat (⭐ a zrychlení), špatným se
     vyhnout (náraz = zpomalení). Rychlost je opravdu vidět: kameny jedou 2× rychleji, silnice a věci kolem až 3,5×,
     při vyšší rychlosti rychlostní čáry na krajnici a chvějící se auto; tachometr ukazuje km/h do maxima auta.
+    **Nitro**: 3 správné za sebou = modrý plamen za autem, silnice letí 2× rychleji, tachometr přeskočí maximum
+    auta a další příklad přijede o 2 s dřív (nejméně 3 s na přečtení). **Stopař**: jednou za jízdu (když ho mine,
+    ještě jednou) stojí na silnici s palcem nahoru; najetím nastoupí, kouká z okna a pokřikuje (nitro, náraz, ujetý
+    kámen) a v cíli poděkuje.
     12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
