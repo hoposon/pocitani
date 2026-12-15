@@ -74,7 +74,7 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
   - **Jízda** ([drive.js](drive.js)): auto z garáže (jeho fotka) jede po silnici se třemi pruhy, kolem ubíhají
     stromy, domy a popelnice. Nad silnicí je příklad (přes desítku, sčítání a odčítání, nebo násobilka), tři možné
     výsledky a ubývající čas na přečtení (*Hry s čísly: Jízda*, výchozí 8 s). Pak proti autu jedou kameny s těmi
-    čísly, jeden po druhém v různých pruzích a vždy s rozestupem: správný sebrat (⭐ a zrychlení), špatným se
+    čísly, jeden po druhém v různých pruzích a vždy aspoň 1,6 s od sebe: správný sebrat (⭐ a zrychlení), špatným se
     vyhnout (náraz = zpomalení). Rychlost je opravdu vidět: kameny jedou 2× rychleji, silnice a věci kolem až 3,5×,
     při vyšší rychlosti rychlostní čáry na krajnici a chvějící se auto; tachometr ukazuje km/h do maxima auta.
     12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.

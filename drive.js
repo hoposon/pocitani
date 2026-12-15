@@ -110,7 +110,9 @@
   // Silnice, čáry a věci kolem jedou ještě rychleji (až 3,5×), aby bylo zrychlení opravdu vidět.
   const pxs = (f = R.f) => R.H * CAR_LINE / (3.4 - 2 * f);
   const roadPxs = () => pxs(R.fShow) * (1 + 2.5 * R.fShow * R.fShow);
-  const gap = () => Math.max(170, R.H * 0.34);   // px mezi kameny: vždy se dá přejet do jiného pruhu
+  // px mezi kameny: aspoň 1,6 s jízdy a víc než půl silnice, aby šlo počkat, až soused projede, a přejet i o dva pruhy
+  const GAP_SEC = 1.6;
+  const gap = () => Math.max(R.H * 0.55, pxs() * GAP_SEC);
 
   /** Další příklad: nad silnicí tři možné výsledky, po driveSec přijede první kámen, další za ním
       (každý v jiném pruhu, s rozestupem). Správný sebrat, špatným se vyhnout. */
