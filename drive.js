@@ -7,6 +7,8 @@
    Nitro: 3 správné v řadě = modrý plamen, silnice letí 2× rychleji a další příklad přijede o 2 s dřív.
    Stopař: jednou za jízdu (a když ho mine, ještě jednou) stojí na silnici; najetím nastoupí, kouká z okna
    a pokřikuje (nitro, náraz, cíl).
+   Zatáčky: silnice se občas plynule stáčí doleva / doprava (zkosení kolem řádku s autem, takže pruhy
+   u auta sedí), auto se natočí samo, u krajnice předem upozorní značka. Na ovládání se nic nemění.
    Čas na přečtení: první kámen dorazí k autu driveSec vteřin po tom, co se ukáže příklad,
    takže ani ve vysoké rychlosti nespěchá na počítání.
    Stav: S.drive = { car, kind, best: { 'v4-kind-sec': { time, trace } }, last: { … } }.
@@ -89,6 +91,7 @@
     R = { kind, car, tasks: makeTasks(kind), w: -1, t: 0, f: F_START, fShow: F_START, lane: 1, stars: 0, top: 0,
       stones: [], row: null, side: [], sideAcc: 0, scroll: 0, finishY: null,
       streak: 0, nitroUntil: 0, boost: 0, hiker: null, buddy: null, sayUntil: 0,
+      curve: 0, curveTo: 0, curveAt: 3 + Math.random() * 3,
       hikerWaves: (w => [w, w + 4])(2 + Math.floor(Math.random() * 4)),
       trace: [0], raf: 0, last: 0, ghost: (d.best[recKey(kind)] || {}).trace || null, over: false };
     $('#drvSetup').hidden = true;
@@ -160,6 +163,14 @@
     R.H = $('#drvAsphalt').offsetHeight || R.H;
     R.fShow += (R.f - R.fShow) * Math.min(1, dt * 3);
     R.boost += ((nitro() ? 1 : 0) - R.boost) * Math.min(1, dt * 4);
+    // zatáčky: po chvíli rovinky nový směr (nebo zpátky rovně), plynulý přechod
+    if (R.t >= R.curveAt) {
+      const next = R.curveTo ? 0 : pick([-1, -0.6, 0.6, 1]);
+      if (next) R.side.push({ e: next < 0 ? '↩️' : '↪️', left: next < 0, y: -50, x: 2, sign: true });
+      R.curveTo = next;
+      R.curveAt = R.t + (next ? 4 + Math.random() * 4 : 3 + Math.random() * 5);
+    }
+    R.curve += (R.curveTo - R.curve) * Math.min(1, dt * 0.9);
     const dy = pxs() * dt, dRoad = roadPxs() * dt;
     R.scroll += dRoad;
     while (R.trace.length * TRACE_DT <= R.t) R.trace.push(Math.max(0, R.w));
@@ -261,6 +272,9 @@
       (R.finishY !== null ? `<div class="drv-finish" style="top:${R.finishY}px"></div>` : '') +
       (R.hiker && R.hiker.on ? `<span class="drv-hiker" style="left:${R.hiker.lane * 33.333 + 6.5}%;top:${R.hiker.y}px">${R.hiker.e}<small>👍</small></span>` : '');
     $('#drvRoad').classList.toggle('nitro', R.boost > 0.3);
+    const bend = `skewX(${(R.curve * 16).toFixed(2)}deg)`;
+    $$('#drvRoad .drv-bend').forEach(el => { el.style.transform = bend; });
+    $('#drvCar').style.rotate = `${(-R.curve * 6).toFixed(1)}deg`;
     if (R.sayUntil && R.t > R.sayUntil) { R.sayUntil = 0; $('#drvSay').hidden = true; }
     const rw = R.row, board = rw ? rw.board.join(',') : '';
     if (board !== R.boardKey) {

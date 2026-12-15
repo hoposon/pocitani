@@ -546,8 +546,11 @@ body.fx-shake { animation: shake .12s linear 5; }
 .drv-photo.big { width: min(420px, 90%); margin: 0 auto 8px; }
 .drv-kinds .btn { display: grid; gap: 2px; }
 .drv-kinds small { font-weight: 400; font-size: .85rem; }
-.drv-road { position: relative; height: min(62vh, 600px); border-radius: 14px; overflow: hidden; touch-action: manipulation; }
-.drv-verges { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, #6ab04c 0 30px, #78c05a 30px 60px); }
+.drv-road { position: relative; height: min(62vh, 600px); border-radius: 14px; overflow: hidden; touch-action: manipulation; background: #6ab04c; }
+/* zatáčky: silnice se zkosí kolem řádku s autem (auto je ve vlastní vrstvě, nezkosí se) */
+.drv-bend { transform-origin: 50% 72%; }
+.drv-carlane { position: absolute; top: 0; bottom: 0; left: 14%; right: 14%; border: 5px solid transparent; pointer-events: none; overflow: hidden; }
+.drv-verges { position: absolute; inset: 0 -40%; background: repeating-linear-gradient(to bottom, #6ab04c 0 30px, #78c05a 30px 60px); }
 .drv-side { position: absolute; inset: 0; pointer-events: none; }
 .drv-side span { position: absolute; font-size: 2rem; line-height: 1; }
 .drv-asphalt { position: absolute; top: 0; bottom: 0; left: 14%; right: 14%; background: #5b5f66; border-left: 5px solid #eee; border-right: 5px solid #eee; cursor: pointer; overflow: hidden; }

@@ -81,6 +81,8 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     auta a další příklad přijede o 2 s dřív (nejméně 3 s na přečtení). **Stopař**: jednou za jízdu (když ho mine,
     ještě jednou) stojí na silnici s palcem nahoru; najetím nastoupí, kouká z okna a pokřikuje (nitro, náraz, ujetý
     kámen) a v cíli poděkuje.
+    **Zatáčky**: silnice se občas plynule stáčí doleva nebo doprava (předem upozorní značka u krajnice) a auto
+    se natočí samo; na ovládání ani pruzích u auta se nic nemění.
     12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
