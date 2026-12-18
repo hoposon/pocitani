@@ -99,6 +99,9 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     řady tří asteroidů s výsledky příkladu, prolétnout správným (✨ krystal). Po přistání ✨ hvězdný prach podle
     cíle a podílu správných. V Hangáru se za prach kupuje větší nádrž (další planety), silnější motor (rychlejší
     let, víc prachu) a větší kabina (víc nákladu). Stav v `S.rocket`, díly se při slučování berou jako maximum.
+    Zvuky jsou vyrobené přímo v prohlížeči (Web Audio, bez souborů) a vypínají se se všemi zvuky v nastavení:
+    cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu a zážeh, hukot motoru za letu (lepší motor
+    hučí výš), cinknutí krystalu, rána asteroidu, škytání motoru, když dojde palivo, a dosednutí při přistání.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:

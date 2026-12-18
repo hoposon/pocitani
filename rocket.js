@@ -10,6 +10,10 @@
    5. Odpočet a let: proti raketě letí řady tří asteroidů s výsledky příkladu, prolétnout tím správným
       (✨ krystal), špatný = náraz. Čas na přečtení je driveSec, silnější motor ho o kousek zkrátí.
    6. Přistání a odměna ✨ hvězdný prach: podle cíle a podílu správných, + náklad, + motor.
+   Zvuky: vyrobené přímo v prohlížeči (Web Audio, bez souborů), vypínají se s ostatními zvuky
+   v nastavení. Cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu, hukot motoru
+   za letu (s lepším motorem vyšší), cinknutí krystalu, rána asteroidu, škytání motoru, když dojde
+   palivo, a dosednutí při přistání.
    Hangár: za prach lepší nádrž (další planety), motor (rychlejší let, víc prachu) a kabina (víc nákladu).
    Stav: S.rocket = { kind, dust, up: { tank, motor, cargo }, visited: { moon: 3, … }, best: { kind-dest: ✨ } }.
    Používá app.js (S, save, show, $, $$, pick, shuffle, rnd, esc, SFX, confetti, lim, notePlay, noteDone, gen*).
@@ -40,6 +44,99 @@
   const SPEED = [8, 12, 18, 25];          // km/s podle motoru (jen na ukázku)
   const SHIP_LINE = 0.78;                 // horní hrana rakety (podíl výšky vesmíru)
   let M = null, F = null;
+
+  /* ---------- zvuky (syntetizované, bez souborů; vypínají se s ostatními zvuky v nastavení) ---------- */
+  const SND = (() => {
+    let buf = null, eng = null;
+    const ac = () => {
+      if (!S.settings.sound) return null;
+      try {
+        AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+        if (AC.state === 'suspended') AC.resume();
+        return AC;
+      } catch (e) { return null; }
+    };
+    const noise = a => {
+      if (!buf) {
+        buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = a.createBufferSource(); src.buffer = buf; return src;
+    };
+    const env = (g, t, peak, dur, attack = 0.01) => {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    };
+    /** Tón s klouzáním výšky f1 → f2. */
+    function tone(f1, f2, dur, type = 'sine', peak = 0.2, delay = 0) {
+      const a = ac(); if (!a) return;
+      const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      env(g, t, peak, dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+    }
+    /** Šum přes filtr (rána, syčení, svist). */
+    function hiss(freq, q, dur, peak = 0.3, delay = 0, type = 'bandpass', f2 = 0) {
+      const a = ac(); if (!a) return;
+      const t = a.currentTime + delay, src = noise(a), f = a.createBiquadFilter(), g = a.createGain();
+      f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+      if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      env(g, t, peak, dur, 0.005); src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + dur + 0.05);
+    }
+    return {
+      clank() { hiss(2600, 5, 0.07, 0.3); tone(190, 95, 0.16, 'square', 0.07); tone(1250, 1180, 0.14, 'triangle', 0.07, 0.02); },
+      thud() { tone(150, 55, 0.24, 'sine', 0.4); hiss(500, 1, 0.08, 0.15); },
+      glug(n = 1) { for (let i = 0; i < n; i++) tone(240 + Math.random() * 90, 480 + Math.random() * 160, 0.08, 'sine', 0.2, i * 0.085); },
+      drain() { tone(520, 110, 0.6, 'sine', 0.14); hiss(900, 1, 0.6, 0.12, 0, 'lowpass', 180); },
+      beep(hi) { tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.45 : 0.14, 'square', 0.07); },
+      ignite() { hiss(250, 0.7, 1.6, 0.5, 0, 'lowpass', 1400); tone(60, 110, 1.4, 'sawtooth', 0.08); },
+      crystal() { [1568, 2093, 2637].forEach((f, i) => tone(f, f, 0.35, 'sine', 0.13, i * 0.06)); tone(3136, 3136, 0.5, 'triangle', 0.04, 0.14); },
+      crash() { hiss(320, 0.8, 0.5, 0.7, 0, 'lowpass', 70); tone(95, 38, 0.4, 'sine', 0.45); },
+      whoosh() { hiss(500, 2, 0.45, 0.14, 0, 'bandpass', 2600); },
+      buy() { [784, 988, 1175].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.12, i * 0.07)); hiss(5000, 2, 0.3, 0.1, 0.18); },
+      /** Hukot motoru za letu; silnější motor hučí výš. */
+      engineStart(level) {
+        const a = ac(); if (!a || eng) return;
+        const t = a.currentTime, src = noise(a); src.loop = true;
+        const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 280 + level * 110;
+        const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40 + level * 7;
+        const og = a.createGain(); og.gain.value = 0.25;
+        const g = a.createGain();
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 1);
+        src.connect(f).connect(g); o.connect(og).connect(f); g.connect(a.destination);
+        src.start(t); o.start(t);
+        eng = { src, o, g, f, base: f.frequency.value };
+      },
+      /** Krátké zesílení (krystal = přidá plyn). */
+      engineKick() {
+        if (!eng || !AC) return;
+        const t = AC.currentTime;
+        eng.f.frequency.cancelScheduledValues(t);
+        eng.f.frequency.setValueAtTime(eng.base * 2.2, t);
+        eng.f.frequency.setTargetAtTime(eng.base, t + 0.1, 0.25);
+      },
+      engineStop(fade = 0.5) {
+        if (!eng || !AC) { eng = null; return; }
+        const t = AC.currentTime, e = eng; eng = null;
+        e.g.gain.cancelScheduledValues(t);
+        e.g.gain.setValueAtTime(Math.max(0.0001, e.g.gain.value), t);
+        e.g.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+        e.src.stop(t + fade + 0.05); e.o.stop(t + fade + 0.05);
+      },
+      /** Dochází palivo: motor škytá a zhasne. */
+      sputter() {
+        if (!eng || !AC) return;
+        const t = AC.currentTime, g = eng.g.gain;
+        g.cancelScheduledValues(t);
+        for (let i = 0; i < 6; i++) g.setValueAtTime(i % 2 ? 0.02 : 0.16, t + i * 0.14);
+        const e = eng; eng = null;
+        g.setValueAtTime(0.02, t + 0.84); g.exponentialRampToValueAtTime(0.0001, t + 1.1);
+        e.src.stop(t + 1.2); e.o.stop(t + 1.2);
+      },
+    };
+  })();
 
   const st = () => {
     const r = S.rocket = S.rocket || {};
@@ -114,7 +211,7 @@
     const r = st(), u = UP[k], lv = r.up[k], cost = u.cost[lv];
     if (!u.levels[lv] || r.dust < cost) return;
     r.dust -= cost; r.up[k] = lv + 1;
-    save(); SFX.reward(); confetti(40);
+    save(); SND.buy(); SND.clank(); confetti(40);
     hangar();
     $('#rktBox').insertAdjacentHTML('afterbegin', `<p class="msg good">🎉 Máš ${u.levels[lv]}!${k === 'tank' && DESTS[lv] ? ` Teď doletíš ${DESTS[lv].to} ${DESTS[lv].e}` : ''}</p>`);
   }
@@ -200,7 +297,7 @@
       <div class="rkt-stage">${rocketPic(3)}
         ${ask('Kolik váží celá raketa?', `${M.parts.join(' t + ')} t`, M.rw, 't')}</div>`);
   }
-  function attach() { M.built++; SFX.tap(); build(); }
+  function attach() { M.built++; SND.clank(); build(); }
 
   /* ---------- 3. náklad ---------- */
   function cargoTxt() {
@@ -232,7 +329,7 @@
       <div class="rkt-stage">${rocketPic(3, cargoTxt())}
         ${ask('Kolik váží raketa i s nákladem?', `${M.rw} t + ${M.items.map(x => x.w).join(' t + ')} t`, M.res, 't')}</div>`);
   }
-  function load() { M.loaded++; SFX.tap(); cargo(); }
+  function load() { M.loaded++; SND.thud(); cargo(); }
 
   /* ---------- 4. palivo ---------- */
   function rule() {
@@ -256,7 +353,8 @@
   }
   function addFuel(n) {
     M.fuel = n === 0 ? 0 : Math.max(0, Math.min(M.cap, M.fuel + n));
-    SFX.tap(); showFuel();
+    if (n === 0) SND.drain(); else if (n < 0) SND.glug(1); else SND.glug(n >= 10 ? 4 : n >= 5 ? 2 : 1);
+    showFuel();
   }
   function showFuel() {
     $('#rktLitres').textContent = `${M.fuel} l`;
@@ -279,11 +377,11 @@
     let n = 3;
     const tick = () => {
       if (!M || $('#rocket').hidden) return;
-      if (--n > 0) { $('#rktCount').textContent = n; SFX.tap(); setTimeout(tick, 700); return; }
-      $('#rktCount').textContent = 'START! 🔥'; SFX.reward();
+      if (--n > 0) { $('#rktCount').textContent = n; SND.beep(false); setTimeout(tick, 700); return; }
+      $('#rktCount').textContent = 'START! 🔥'; SND.beep(true); SND.ignite();
       setTimeout(fly, 600);
     };
-    SFX.tap(); setTimeout(tick, 700);
+    SND.beep(false); setTimeout(tick, 700);
   }
 
   function fly() {
@@ -296,11 +394,12 @@
     F = { wave: -1, waves: M.short ? Math.max(1, Math.floor(M.d.fly / 2)) : M.d.fly, lane: 1, rocks: [], row: null, t: 0, last: 0,
       gapUntil: 0, landing: null, raf: 0, travel: Math.max(3.5, readSec() - (lv - 1) * 0.5) };
     setLane(1);
+    SND.engineStart(lv);
     flyMsg(M.short ? '' : `Leť ${M.d.to}! Prolétni asteroidem se správným výsledkem ✨`);
     nextRow();
     F.raf = requestAnimationFrame(frame);
   }
-  function stopFly() { if (F && F.raf) cancelAnimationFrame(F.raf); F = null; }
+  function stopFly() { if (F && F.raf) cancelAnimationFrame(F.raf); F = null; SND.engineStop(0.4); }
   const flyMsg = (t, cls = '') => { const m = $('#rktFlyMsg'); m.className = `msg ${cls}`; m.textContent = t; };
   function setLane(l) {
     if (!F) return;
@@ -334,7 +433,7 @@
       F.landing += dt;
       const k = Math.min(1, F.landing / 2.2);
       $('#rktPlanet').style.transform = `translate(-50%, ${(-60 + k * 75).toFixed(1)}%) scale(${(0.3 + k * 1.2).toFixed(2)})`;
-      if (k >= 1) { stopFly(); land(); return; }
+      if (k >= 1) { SND.engineStop(1.2); stopFly(); SND.thud(); land(); return; }
     }
     draw();
     F.raf = requestAnimationFrame(frame);
@@ -352,19 +451,21 @@
     x.gone = true;
     if (x.ok) {
       M.ok++; M.crystals++;
-      SFX.ok(); flyMsg(`✨ ${opTxt(t)} = ${t.result} · krystal!`, 'good');
+      SND.crystal(); SND.engineKick(); flyMsg(`✨ ${opTxt(t)} = ${t.result} · krystal!`, 'good');
       const s = $('#rktShip'); s.classList.remove('boost'); void s.offsetWidth; s.classList.add('boost');
     } else {
-      SFX.wrong(); flyMsg(`💥 Au! ${opTxt(t)} = ${t.result}`, 'bad');
+      SND.crash(); flyMsg(`💥 Au! ${opTxt(t)} = ${t.result}`, 'bad');
       const s = $('#rktShip'); s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump');
     }
+    SND.whoosh();
     F.gapUntil = F.t + 0.6;
   }
   function endFlight() {
     $('#rktTask').innerHTML = ''; $('#rktChoices').innerHTML = ''; $('#rktProg').textContent = '';
     if (M.short) {
+      SND.sputter();
       stopFly();
-      SFX.fail();
+      setTimeout(() => SFX.fail(), 900);
       const hint = M.kind === 'mul' ? `${M.dist} × ${M.burn}` : `${M.dist} + ${M.rw + M.cw}`;
       setTimeout(() => { if (M) fuel(`⛽ Došlo palivo v půlce cesty, raketa se vrátila na Zemi! Natankoval jsi ${M.fuel} l. Spočítej ještě jednou: ${hint}.`); }, 200);
       return;
