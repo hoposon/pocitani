@@ -26,12 +26,13 @@ const LEVELS = [
   { id: 'shopmul', name: 'Tržnice', need: { mul: 5 } },
   { id: 'drive', name: 'Jízda' },
   { id: 'rocket', name: 'Raketa' },
+  { id: 'code', name: 'Programátor' },
 ];
 const LEVEL = Object.fromEntries(LEVELS.map(l => [l.id, l]));
 // jak se jmenuje to, co se počítá (v textu „ještě 3× …“)
 const DONE_NAME = { desitka: 'Přes desítku', addsub: 'Sčítání a odčítání', mul: 'Násobilka', clock: 'Hodiny', shop20: 'Obchod',
   word: 'Slovní úlohy', mix: 'Míchanice', bonus: 'Bonusové', tiles10: 'Desítky', tiles100: 'Stovky', shop100: 'Velký obchod',
-  shopmul: 'Tržnice', drive: 'Jízda', rocket: 'Raketa' };
+  shopmul: 'Tržnice', drive: 'Jízda', rocket: 'Raketa', code: 'Programátor' };
 
 /** Co ještě chybí: [{ key, left }] (prázdné = podmínka splněná). */
 function levelMissing(id, counts) {

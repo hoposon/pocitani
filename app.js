@@ -196,6 +196,7 @@ function loadState() {
     levels: s.levels || null,          // odemykání: dohraná kola, oznámené položky (levels.js)
     drive: s.drive || null,            // Jízda: auto, příklady, rekordy a duch (drive.js)
     rocket: s.rocket || null,          // Raketa: prach, díly v hangáru, navštívené planety (rocket.js)
+    code: s.code || null,              // Programátor: auto, poloha ve městě, odkryté buňky, úkol (code.js)
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
     syncError: s.syncError || '',
@@ -1366,7 +1367,7 @@ function revealReward(got, max) {
    dílek auta (nebo nálepka) navíc. Když hraje potřetí za sebou totéž, místo bonusového příkladu
    se nabídne jiná hra. */
 const BONUS_MODES = ['desitka', 'addsub', 'mul', 'word', 'clock'];
-const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', drive: 'Jízda', rocket: 'Raketa' };
+const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', drive: 'Jízda', rocket: 'Raketa', code: 'Programátor' };
 const BONUS_ROUNDS = 2;
 const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || ({ quartet: 'Autokvarteto' })[k] || k;   // quartet: zrušená hra, ve starých záznamech
 function notePlay(key) {
@@ -1925,6 +1926,7 @@ function mergeKid(base, local, server, path = '') {
     return out;
   }
   if (isObj(local) && isObj(server)) {
+    if (/^code\.(pos|task)$/.test(path)) return clone(local);     // poloha auta a rozdělaný úkol: platí ten z tohohle zařízení
     if (/^drive\.best\.[^.]+$/.test(path)) return clone((local.time || 1e9) <= (server.time || 1e9) ? local : server);
     const out = {};
     for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {

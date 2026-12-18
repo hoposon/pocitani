@@ -34,6 +34,7 @@
     $('#gamesOrder').innerHTML = orderBox();
     if (window.driveMenu) driveMenu();
     if (window.rocketMenu) rocketMenu();
+    if (window.codeMenu) codeMenu();
     markLocks($('#games'), 'play');
     showOrderNews();
     showUnlocks();
@@ -625,7 +626,7 @@
     if (play) {
       const key = play.dataset.play || play.dataset.again;
       if (play.dataset.play && !isOpen(key)) { lockedTap(play); return; }
-      if (key.startsWith('tiles')) startTiles(key); else if (key === 'drive') openDrive(); else if (key === 'rocket') openRocket(); else startShop(key);
+      if (key.startsWith('tiles')) startTiles(key); else if (key === 'drive') openDrive(); else if (key === 'rocket') openRocket(); else if (key === 'code') openCode(); else startShop(key);
       return;
     }
     const t = e.target.closest('[data-tile]');

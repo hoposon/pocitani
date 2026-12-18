@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-18T13:39">
+  <link rel="stylesheet" href="style.css?v=2026-12-18T15:57">
 </head>
 <body>
 
@@ -186,6 +186,10 @@
       <span class="mode-emoji">🚀</span><span class="mode-title">Raketa</span>
       <span class="mode-sub">Postav raketu, nalož, spočítej palivo a leť na Měsíc, Mars i dál</span><span class="best" id="rktBest"></span>
     </button>
+    <button class="mode" data-play="code">
+      <span class="mode-emoji">🧑‍💻</span><span class="mode-title">Programátor</span>
+      <span class="mode-sub">Poskládej z bloků program a dovez auto do cíle. Objev celé město!</span><span class="best" id="cdBest"></span>
+    </button>
     <button class="mode" data-go="store" id="storeTile">
       <span class="mode-emoji">🏬</span><span class="mode-title">Můj obchod</span>
       <span class="mode-sub">Za tržbu kup nové zboží a vybavení</span><span class="best" id="storeCash"></span>
@@ -247,6 +251,31 @@
       <div class="rkt-hud"><b id="rktSpeed"></b><span id="rktProg"></span></div>
     </div>
     <div class="row-btns drv-ctrl"><button class="btn" type="button" id="rktLeft" aria-label="Doleva">◀</button><button class="btn" type="button" id="rktRight" aria-label="Doprava">▶</button></div>
+  </div>
+</section>
+
+<section id="code" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="rkt-head"><div class="drv-task" id="cdHead"></div></div>
+    <div class="score" id="cdScore"></div>
+  </header>
+  <div id="cdMenu"></div>
+  <div id="cdPlay" hidden>
+    <div class="cd-task" id="cdTask"></div>
+    <div class="cd-mapwrap">
+      <canvas class="cd-map" id="cdMap"></canvas>
+      <div class="cd-mapbtns"><button type="button" data-cd="zin" aria-label="Přiblížit">＋</button><button type="button" data-cd="zout" aria-label="Oddálit">－</button>
+        <button type="button" data-cd="over" aria-label="Přehled">🗺️</button><button type="button" data-cd="me" aria-label="Na auto">🎯</button></div>
+      <div class="cd-ask" id="cdAsk" hidden></div>
+    </div>
+    <div class="msg" id="cdMsg"></div>
+    <div class="cd-pal" id="cdPal"></div>
+    <div class="cd-prog" id="cdProg"></div>
+    <div class="cd-ctrl"><button class="btn btn-primary" type="button" id="cdRun">▶ Spustit</button>
+      <button class="btn" type="button" id="cdUndo">↩ Zpět</button><button class="btn" type="button" id="cdClear">🗑️ Smazat vše</button>
+      <span class="cd-count" id="cdCount"></span></div>
+    <div class="cd-cards" id="cdCards" hidden></div>
   </div>
 </section>
 
@@ -347,17 +376,18 @@
   </div>
 </section>
 
-<script src="version.js?v=2026-12-18T13:39"></script>
-<script src="word-problems.js?v=2026-12-18T13:39"></script>
-<script src="problems.js?v=2026-12-18T13:39"></script>
-<script src="cars.js?v=2026-12-18T13:39"></script>
-<script src="levels.js?v=2026-12-18T13:39"></script>
-<script src="shared.js?v=2026-12-18T13:39"></script>
-<script src="app.js?v=2026-12-18T13:39"></script>
-<script src="shop-items.js?v=2026-12-18T13:39"></script>
-<script src="clock.js?v=2026-12-18T13:39"></script>
-<script src="drive.js?v=2026-12-18T13:39"></script>
-<script src="rocket.js?v=2026-12-18T13:39"></script>
-<script src="games.js?v=2026-12-18T13:39"></script>
+<script src="version.js?v=2026-12-18T15:57"></script>
+<script src="word-problems.js?v=2026-12-18T15:57"></script>
+<script src="problems.js?v=2026-12-18T15:57"></script>
+<script src="cars.js?v=2026-12-18T15:57"></script>
+<script src="levels.js?v=2026-12-18T15:57"></script>
+<script src="shared.js?v=2026-12-18T15:57"></script>
+<script src="app.js?v=2026-12-18T15:57"></script>
+<script src="shop-items.js?v=2026-12-18T15:57"></script>
+<script src="clock.js?v=2026-12-18T15:57"></script>
+<script src="drive.js?v=2026-12-18T15:57"></script>
+<script src="rocket.js?v=2026-12-18T15:57"></script>
+<script src="code.js?v=2026-12-18T15:57"></script>
+<script src="games.js?v=2026-12-18T15:57"></script>
 </body>
 </html>

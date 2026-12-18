@@ -105,6 +105,19 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     Zvuky jsou vyrobené přímo v prohlížeči (Web Audio, bez souborů) a vypínají se se všemi zvuky v nastavení:
     cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu a zážeh, hukot motoru za letu (lepší motor
     hučí výš), cinknutí krystalu, rána asteroidu, škytání motoru, když dojde palivo, a dosednutí při přistání.
+  - **Programátor** (`code.js`): auto se programuje z bloků a jezdí po nekonečném městě (2000 × 2000 políček,
+    generované z hashe, pro všechny stejné). Čtvrti podle vzdálenosti od startu: pole, vesnice, předměstí, centrum,
+    park s rybníky, dál náhodně. Mlha: každý úkol odkryje okolí cesty a odkryté zůstává (`S.code.seen`, buňky 4 × 4).
+    Mapa se posouvá prstem, +/− zoom, 🗺️ přehled, 🎯 zpět na auto. Auto z garáže (fotka v hlavičce).
+    Bloky: ⬆️ Rovně, ↰ ↱, ⏩ Jeď N a 🔁 Opakuj N× (číslo se vybírá kartou s příkladem podle zvoleného počítání,
+    např. 13 − 8, 12 : 4), 📦 Doruč, ❓ Když je před tebou strom / jinak. Klepnutí na blok ho smaže, klepnutí do těla
+    Opakuj / Když vybere, kam se přidává; ▶ Spustit jede krok po kroku a svítí blok.
+    Úkoly podle počtu splněných: 0–2 rovně a otáčení (+ mince, na konci součet), 3–6 Jeď N, 7–10 mýto 🚧 s příkladem,
+    11–14 pošta (schránky po 2–3 polích → Opakuj), 15–18 padající strom (❔ místa, program se zkouší ve všech
+    scénářích a benzín nestačí na objíždění pořád → Když), pak náhodně. Nejkratší program počítá BFS přes stavy
+    (x, y, směr). Hvězdy: dojel, nejvýš tak dlouhý program jako nejkratší, napoprvé bez chyby. Peníze nedává.
+    Stav v `S.code` (vše se při načtení převádí na čísla v rozsahu); poloha auta a rozdělaný úkol se při slučování
+    berou z daného zařízení, odkryté buňky se sjednotí.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:

@@ -734,3 +734,48 @@ body.fx-shake { animation: shake .12s linear 5; }
 .rkt-landed { font-size: 6rem; line-height: 1; position: relative; display: inline-block; }
 .rkt-landed span { position: absolute; font-size: 2.6rem; left: 50%; top: -10px; transform: translateX(-50%); }
 .rkt-gain { font-size: 1.3rem; }
+
+/* ---------- Programátor (code.js) ---------- */
+#cdMenu h3 { margin: 14px 0 6px; }
+.cd-cars { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.cd-carpick { flex: 0 0 140px; background: var(--card); border-radius: 12px; padding: 6px; box-shadow: var(--shadow); display: grid; gap: 4px; font-size: .8rem; font-weight: 700; border: 3px solid transparent; }
+.cd-carpick img { width: 100%; height: 72px; object-fit: cover; border-radius: 8px; }
+.cd-carpick.on { border-color: var(--accent); }
+.cd-stats { margin: 14px 0; font-weight: 700; }
+.cd-headcar { width: 54px; height: 32px; object-fit: cover; border-radius: 6px; vertical-align: middle; }
+.cd-task p { margin: 4px 0; }
+.cd-mapwrap { position: relative; margin: 6px 0; }
+.cd-map { display: block; width: 100%; height: min(46vh, 460px); border-radius: 14px; touch-action: none; cursor: grab; background: #dde2e9; }
+.cd-mapbtns { position: absolute; right: 8px; top: 8px; display: grid; gap: 6px; }
+.cd-mapbtns button { width: 42px; height: 42px; border-radius: 10px; background: rgba(255,255,255,.9); box-shadow: var(--shadow); font-size: 1.2rem; font-weight: 800; }
+.cd-mapbtns button.on { background: var(--accent); }
+.cd-ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--card); border-radius: 16px; padding: 14px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.3); min-width: 260px; text-align: center; font-size: 1.15rem; }
+.cd-ask .row-btns { justify-content: center; }
+.cd-ask .btn { font-size: 1.4rem; min-width: 70px; }
+.cd-pal { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.cd-pal-b { background: #fff3c4; border-radius: 12px; padding: 8px 12px; font-weight: 700; box-shadow: var(--shadow); display: flex; align-items: center; gap: 6px; }
+.cd-pal-b span { font-size: 1.5rem; }
+.cd-pal.off, .cd-prog.off { opacity: .6; pointer-events: none; }
+.cd-prog { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-height: 64px; padding: 8px; border-radius: 14px; background: #eef2f7; border: 3px dashed transparent; }
+.cd-prog.sel { border-color: #f4a300; }
+.cd-blk { background: #3a86ff; color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 1.4rem; font-weight: 800; box-shadow: 0 3px 0 rgba(0,0,0,.2); min-width: 44px; }
+.cd-blk b { font-size: 1.05rem; background: rgba(255,255,255,.25); border-radius: 6px; padding: 0 5px; }
+.cd-blk.on { background: #f4a300; transform: scale(1.12); box-shadow: 0 0 0 4px rgba(244,163,0,.4); }
+.cd-box { border-radius: 12px; padding: 4px; display: grid; gap: 4px; }
+.cd-box.rep { background: #d8f3dc; }
+.cd-box.if { background: #ffe5d9; }
+.cd-box .cd-hd { font-size: 1rem; text-align: left; }
+.cd-box.rep .cd-hd { background: #2a9d8f; }
+.cd-box.if .cd-hd { background: #e76f51; }
+.cd-else { font-weight: 800; font-size: .85rem; padding-left: 6px; }
+.cd-body { display: flex; flex-wrap: wrap; gap: 6px; min-height: 48px; min-width: 90px; padding: 6px; margin-left: 14px; border-radius: 10px; background: rgba(255,255,255,.7); border: 3px dashed #bbb; }
+.cd-body.sel { border-color: #f4a300; }
+.cd-plus { align-self: center; color: #888; font-weight: 800; padding: 0 6px; }
+.cd-plus.sel, .cd-body.sel > .cd-plus { color: #f4a300; }
+.cd-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.cd-count { font-weight: 700; }
+.cd-cards { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 50; padding: 12px; }
+.cd-cards[hidden] { display: none; }
+.cd-cards-in { background: var(--card); border-radius: 18px; padding: 16px; max-width: 520px; text-align: center; }
+.cd-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.cd-card { background: #fff3c4; border-radius: 14px; padding: 16px 6px; font-size: 1.5rem; font-weight: 800; box-shadow: var(--shadow); }
