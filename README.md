@@ -114,8 +114,9 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     generované z hashe, pro všechny stejné). Čtvrti podle vzdálenosti od startu: pole, vesnice, předměstí, centrum,
     park s rybníky, dál náhodně. Mlha: každý úkol odkryje okolí cesty a odkryté zůstává (`S.code.seen`, buňky 4 × 4).
     Mapa se posouvá prstem, +/− zoom, 🗺️ přehled, 🎯 zpět na auto. Auto z garáže (fotka v hlavičce).
-    Bloky: ⬆️ Rovně, ↰ ↱, ⏩ Jeď N a 🔁 Opakuj N× (číslo se vybírá kartou s příkladem podle zvoleného počítání,
-    např. 13 − 8, 12 : 4), 📦 Doruč, ❓ Když je před tebou strom / jinak. Klepnutí na blok ho vybere a nové bloky se
+    Bloky: ⬆️ Rovně, ↰ ↱, ⏩ Jeď N a 🔁 Opakuj N× (dítě vybere číslo – Jeď 1–20, Opakuj 2–10 – a doplní mezeru
+    v příkladu podle zvoleného počítání, např. 12 = 8 + ▢, 6 = 13 − ▢, 12 = 3 × ▢; když doplní špatně, auto jede
+    podle toho, co doplnilo, a přijde o ⭐ za bez chyby), 📦 Doruč, ❓ Když je před tebou strom / jinak. Klepnutí na blok ho vybere a nové bloky se
     vkládají za něj (červený kurzor, klepnutím do mezery mezi bloky se přesune); druhé klepnutí na vybraný blok
     ho smaže. Klepnutí do těla Opakuj / Když přidává na jeho konec; ▶ Spustit jede krok po kroku a svítí blok.
     Úkoly podle počtu splněných: 0–2 rovně a otáčení (+ mince, na konci součet), 3–6 Jeď N, 7–10 mýto 🚧 s příkladem,

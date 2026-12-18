@@ -787,6 +787,15 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-cards-in { background: var(--card); border-radius: 18px; padding: 16px; max-width: 520px; text-align: center; }
 .cd-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .cd-card { background: #fff3c4; border-radius: 14px; padding: 16px 6px; font-size: 1.5rem; font-weight: 800; box-shadow: var(--shadow); }
+.cd-num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+.cd-num-grid .cd-card { padding: 12px 4px; }
+.cd-eq { font-size: 2.2rem; font-weight: 800; margin: 10px 0 14px; }
+.cd-gapbox { display: inline-block; min-width: 1.8em; padding: 0 .2em; border: 3px solid #f4a300; border-radius: 10px; background: #fff; color: #222; }
+.cd-gapbox.empty { color: #bbb; border-style: dashed; }
+.cd-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto 12px; }
+.cd-pad .cd-card { padding: 10px 4px; }
+.cd-card.ok { background: #2a9d8f; color: #fff; }
+.cd-card:disabled { opacity: .4; }
 
 /* Raketa: přetížení, štít, výbuch, únik paliva, čerpací stanice */
 .rkt-build.strain { animation: rktStrain .07s linear infinite alternate; }

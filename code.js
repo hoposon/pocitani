@@ -11,8 +11,9 @@
      📦 Doruč, ❓ Když je před tebou strom [pak] / [jinak]. Klepnutí na blok v programu ho vybere
      a nové bloky se vkládají za něj (kurzor ▏, klepnutí do mezery ho přesune), druhé klepnutí na
      vybraný blok ho smaže. Klepnutí do těla Opakuj/Když přidává na jeho konec. ▶ Spustit jede krok po kroku a svítí blok.
-   Karty: hodnoty 2–10 (Opakuj 2–8), každá jako příklad podle zvoleného počítání (Přes desítku
-     „13 − 8“, Sčítání a odčítání, Násobilka „12 : 4“ / „2 × 3“). Kdo nespočítá, dojede jinam.
+   Jeď N / Opakuj N×: dítě vybere číslo (Jeď 1–20, Opakuj 2–10) a doplní mezeru v příkladu, který dá
+     to číslo, podle zvoleného počítání (12 = 8 + ▢, 6 = 13 − ▢, 12 = 3 × ▢, 4 = ▢ : 3). Blok pak jede
+     podle toho, co dítě doplnilo: kdo nespočítá, dojede jinam (a přijde o ⭐ za bez chyby).
    Úkoly podle počtu splněných: 0–2 jen rovně/otáčení (+ mince a otázka na součet), 3–6 Jeď N,
      7–10 mýto 🚧 (příklad při průjezdu), 11–14 pošta (schránky po s polích → Opakuj), 15–18 strom
      (❔ místa, program se zkouší ve všech scénářích, benzín nestačí na objíždění pořád → Když),
@@ -300,22 +301,30 @@
   }
 
   /* ---------- karty s příklady ---------- */
-  function expr(v) {
+  /** Příklad s mezerou, jehož výsledek je v: { a, op, b, gap: 'a'|'b' }, např. 12 = 8 + ▢. */
+  function gapQ(v) {
     const k = st().kind;
+    const plus = () => { const lo = Math.max(1, v - 9), a = rnd(lo, Math.max(lo, Math.min(9, v - 1))); return { a, op: '+', b: v - a, gap: 'b' }; };
+    const minus = () => { const b = rnd(1, 9); return { a: v + b, op: '−', b, gap: 'b' }; };
     if (k === 'desitka') {
+      if (v >= 11 && v <= 18) { const a = rnd(v - 9, 9); return { a, op: '+', b: v - a, gap: 'b' }; }
       const o = [];
-      for (let a = 11; a <= v + 9; a++) { const b = a - v; if (b <= 9 && a % 10 < b) o.push(`${a} − ${b}`); }
-      if (o.length) return pick(o);
+      for (let a = 11; a <= v + 9; a++) { const b = a - v; if (b <= 9 && a % 10 < b) o.push(a); }
+      if (o.length) { const a = pick(o); return { a, op: '−', b: a - v, gap: 'b' }; }
+      return v >= 2 ? plus() : minus();
     }
     if (k === 'mul') {
       const f = [];
-      for (let a = 2; a < v; a++) if (v % a === 0) f.push(`${a} × ${v / a}`);
-      if (S.settings.mulDivision && (Math.random() < 0.5 || !f.length)) { const c = pick(rows()); return `${v * c} : ${c}`; }
-      return f.length ? pick(f) : pick([`1 × ${v}`, `${v} × 1`]);
+      for (let a = 2; a < v; a++) if (v % a === 0) f.push(a);
+      if (S.settings.mulDivision && (Math.random() < 0.4 || !f.length)) { const c = pick(rows()); return { a: v * c, op: ':', b: c, gap: 'a' }; }
+      if (f.length) { const a = pick(f); return { a, op: '×', b: v / a, gap: 'b' }; }
+      return v >= 2 ? plus() : minus();
     }
-    if (Math.random() < 0.5) { const a = rnd(1, v - 1); return `${a} + ${v - a}`; }
-    const b = rnd(1, 9); return `${v + b} − ${b}`;
+    return v >= 2 && Math.random() < 0.5 ? plus() : minus();
   }
+  const qVal = (q, x) => { const a = q.gap === 'a' ? x : q.a, b = q.gap === 'b' ? x : q.b;
+    return q.op === '+' ? a + b : q.op === '−' ? a - b : q.op === '×' ? a * b : b ? a / b : 0; };
+  const qText = (q, x) => `${q.gap === 'a' ? x : q.a} ${q.op} ${q.gap === 'b' ? x : q.b}`;
 
   /* ---------- program ---------- */
   const BLK = {
@@ -347,7 +356,7 @@
     const l = listAt(T.slot) || (T.slot = '', T.at = null, T.prog);
     const b = { t };
     const i = T.at == null || T.at > l.length ? l.length : T.at;
-    if (n) { b.n = n; b.e = e; }
+    if (e != null) { b.n = n; b.e = e; }
     if (t === 'P') b.b = [];
     if (t === 'I') { b.a = []; b.b = []; }
     edit(() => l.splice(i, 0, b));
@@ -374,7 +383,7 @@
   }
   function blockHtml(b, path) {
     const pk = T.pick === path ? ' pick' : '';
-    if (b.t === 'P') return `<div class="cd-box rep"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">🔁 Opakuj <b>${esc(b.e)}</b> ×</button>
+    if (b.t === 'P') return `<div class="cd-box rep"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">🔁 Opakuj <b>${esc(b.e)}</b> krát</button>
       ${bodyHtml(b.b, `${path}.b`)}</div>`;
     if (b.t === 'I') return `<div class="cd-box if"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">❓ Když je před tebou 🌳</button>
       ${bodyHtml(b.a, `${path}.a`)}<span class="cd-else">jinak</span>${bodyHtml(b.b, `${path}.b`)}</div>`;
@@ -398,12 +407,45 @@
     $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => x.lvl <= lvl).map(([k, x]) =>
       `<button type="button" class="cd-pal-b" data-cd-add="${k}"><span>${x.ico}</span>${x.name}${k === 'J' ? ' N' : k === 'P' ? ' N×' : ''}</button>`).join('');
   }
-  function cards(t) {
-    const vals = t === 'J' ? [2, 3, 4, 5, 6, 7, 8, 9, 10] : [2, 3, 4, 5, 6, 7, 8];
-    $('#cdCards').innerHTML = `<div class="cd-cards-in"><p><b>${t === 'J' ? '⏩ Kolik polí má auto jet?' : '🔁 Kolikrát se má opakovat?'}</b> Vyber kartu s příkladem, který dává správné číslo.</p>
-      <div class="cd-card-grid">${shuffle(vals).map(v => { const e = expr(v); return `<button type="button" class="cd-card" data-cd-card="${t}|${v}|${esc(e)}">${esc(e)}</button>`; }).join('')}</div>
-      <button type="button" class="btn small" data-cd-card="x">Zpět</button></div>`;
-    $('#cdCards').hidden = false;
+  /** Jeď N / Opakuj N×: 1) dítě vybere číslo, 2) doplní mezeru v příkladu, který dá to číslo. */
+  function cards(t, n) {
+    const el = $('#cdCards');
+    if (!n) {
+      T.pend = null;
+      const max = t === 'J' ? 20 : 10, min = t === 'J' ? 1 : 2;
+      el.innerHTML = `<div class="cd-cards-in"><p><b>${t === 'J' ? '⏩ Kolik polí má auto jet?' : '🔁 Kolikrát se má opakovat?'}</b> Spočítej to na mapě.</p>
+        <div class="cd-num-grid">${Array.from({ length: max - min + 1 }, (_, i) => `<button type="button" class="cd-card" data-cd-n="${t}|${i + min}">${i + min}</button>`).join('')}</div>
+        <button type="button" class="btn small" data-cd-card="x">Zpět</button></div>`;
+    } else {
+      T.pend = { t, n, q: gapQ(n), x: '' };
+      renderGap();
+    }
+    el.hidden = false;
+  }
+  function renderGap() {
+    const p = T.pend, q = p.q, box = `<span class="cd-gapbox${p.x ? '' : ' empty'}">${p.x || '?'}</span>`;
+    const side = q.gap === 'a' ? `${box} ${q.op} ${q.b}` : `${q.a} ${q.op} ${box}`;
+    $('#cdCards').innerHTML = `<div class="cd-cards-in"><p><b>${p.t === 'J' ? `⏩ Jeď ${p.n}` : `🔁 Opakuj ${p.n}×`}</b> – doplň číslo do příkladu:</p>
+      <div class="cd-eq"><b>${p.n}</b> = ${side}</div>
+      <div class="cd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" class="cd-card" data-cd-k="${d}">${d}</button>`).join('')}
+        <button type="button" class="cd-card" data-cd-k="del">⌫</button><button type="button" class="cd-card" data-cd-k="0">0</button>
+        <button type="button" class="cd-card ok" data-cd-k="ok"${p.x ? '' : ' disabled'}>OK</button></div>
+      <button type="button" class="btn small" data-cd-k="back">Zpět</button></div>`;
+  }
+  function gapKey(k) {
+    const p = T.pend; if (!p) return;
+    if (k === 'back') { cards(p.t); return; }
+    if (k === 'del') p.x = p.x.slice(0, -1);
+    else if (k === 'ok') {
+      if (!p.x) return;
+      const x = +p.x, v = qVal(p.q, x);
+      const n = Number.isInteger(v) ? Math.max(0, Math.min(p.t === 'J' ? 40 : 20, v)) : 0;
+      if (n !== p.n) T.gapBad++;
+      $('#cdCards').hidden = true; T.pend = null;
+      addBlock(p.t, n, qText(p.q, x));
+      return;
+    } else if (p.x.length < 3) p.x = (p.x === '0' ? '' : p.x) + k;
+    SFX.tap(); renderGap();
   }
 
   /* ---------- kreslení ---------- */
@@ -519,7 +561,7 @@
   function play() {
     const r = st();
     const task = r.task || newTask();
-    T = { task, prog: [], hist: [], slot: '', at: null, pick: '', run: null, tries: 0,
+    T = { task, prog: [], hist: [], slot: '', at: null, pick: '', pend: null, gapBad: 0, run: null, tries: 0,
       car: { x: task.sx, y: task.sy, d: task.sd, ang: task.sd }, coins: [], boxes: [], trees: null };
     resetObjs();
     $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
@@ -701,7 +743,7 @@
     } catch (e) { /* odešel ze hry */ }
     T.run = null; T.done = true;
     setRunning(false);
-    const n = count(T.prog), short = n <= t.ref, clean = T.tries === 1 && !T.mistakes;
+    const n = count(T.prog), short = n <= t.ref, clean = T.tries === 1 && !T.mistakes && !T.gapBad;
     const stars = 1 + (short ? 1 : 0) + (clean ? 1 : 0);
     r.stars += stars; r.done++;
     r.pos = { x: T.car.x, y: T.car.y, d: T.car.d };
@@ -760,14 +802,11 @@
     if (T.run || T.done) return;
     if (e.target.closest('#cdUndo')) { if (T.hist.length) { T.prog = JSON.parse(T.hist.pop()); T.pick = ''; T.at = null; if (!listAt(T.slot)) T.slot = ''; renderProg(); } return; }
     if (e.target.closest('#cdClear')) { if (T.prog.length) { edit(() => { T.prog = []; }); T.slot = ''; T.at = null; T.pick = ''; renderProg(); } return; }
-    const card = e.target.closest('[data-cd-card]');
-    if (card) {
-      $('#cdCards').hidden = true;
-      if (card.dataset.cdCard === 'x') return;
-      const [t, v] = card.dataset.cdCard.split('|');
-      addBlock(t, +v, card.textContent.trim());
-      return;
-    }
+    if (e.target.closest('[data-cd-card="x"]')) { $('#cdCards').hidden = true; T.pend = null; return; }
+    const nb = e.target.closest('[data-cd-n]');
+    if (nb) { const [t, v] = nb.dataset.cdN.split('|'); if (BLK[t]) { SFX.tap(); cards(t, +v); } return; }
+    const kb = e.target.closest('[data-cd-k]');
+    if (kb) { gapKey(kb.dataset.cdK); return; }
     const ad = e.target.closest('[data-cd-add]');
     if (ad) {
       const t = ad.dataset.cdAdd;
