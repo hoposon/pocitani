@@ -115,8 +115,9 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     park s rybníky, dál náhodně. Mlha: každý úkol odkryje okolí cesty a odkryté zůstává (`S.code.seen`, buňky 4 × 4).
     Mapa se posouvá prstem, +/− zoom, 🗺️ přehled, 🎯 zpět na auto. Auto z garáže (fotka v hlavičce).
     Bloky: ⬆️ Rovně, ↰ ↱, ⏩ Jeď N a 🔁 Opakuj N× (číslo se vybírá kartou s příkladem podle zvoleného počítání,
-    např. 13 − 8, 12 : 4), 📦 Doruč, ❓ Když je před tebou strom / jinak. Klepnutí na blok ho smaže, klepnutí do těla
-    Opakuj / Když vybere, kam se přidává; ▶ Spustit jede krok po kroku a svítí blok.
+    např. 13 − 8, 12 : 4), 📦 Doruč, ❓ Když je před tebou strom / jinak. Klepnutí na blok ho vybere a nové bloky se
+    vkládají za něj (červený kurzor, klepnutím do mezery mezi bloky se přesune); druhé klepnutí na vybraný blok
+    ho smaže. Klepnutí do těla Opakuj / Když přidává na jeho konec; ▶ Spustit jede krok po kroku a svítí blok.
     Úkoly podle počtu splněných: 0–2 rovně a otáčení (+ mince, na konci součet), 3–6 Jeď N, 7–10 mýto 🚧 s příkladem,
     11–14 pošta (schránky po 2–3 polích → Opakuj), 15–18 padající strom (❔ místa, program se zkouší ve všech
     scénářích a benzín nestačí na objíždění pořád → Když), pak náhodně. Nejkratší program počítá BFS přes stavy

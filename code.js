@@ -8,8 +8,9 @@
    Mlha: odkryté buňky 4 × 4 políčka (S.code.seen, čísla). Odkryté zůstává navždy. Každý nový úkol
      odkryje okolí cesty. Kreslí se jen to, co je vidět; mapa se posouvá prstem, +/− zoom, 🗺️ přehled.
    Bloky: ⬆️ Rovně (1 pole), ↰ ↱ otočení, ⏩ Jeď N (karta s příkladem), 🔁 Opakuj N× (karta),
-     📦 Doruč, ❓ Když je před tebou strom [pak] / [jinak]. Klepnutí na blok v programu ho smaže,
-     klepnutí do těla Opakuj/Když vybere, kam se přidává. ▶ Spustit jede krok po kroku a svítí blok.
+     📦 Doruč, ❓ Když je před tebou strom [pak] / [jinak]. Klepnutí na blok v programu ho vybere
+     a nové bloky se vkládají za něj (kurzor ▏, klepnutí do mezery ho přesune), druhé klepnutí na
+     vybraný blok ho smaže. Klepnutí do těla Opakuj/Když přidává na jeho konec. ▶ Spustit jede krok po kroku a svítí blok.
    Karty: hodnoty 2–10 (Opakuj 2–8), každá jako příklad podle zvoleného počítání (Přes desítku
      „13 − 8“, Sčítání a odčítání, Násobilka „12 : 4“ / „2 × 3“). Kdo nespočítá, dojede jinam.
    Úkoly podle počtu splněných: 0–2 jen rovně/otáčení (+ mince a otázka na součet), 3–6 Jeď N,
@@ -343,13 +344,16 @@
     renderProg();
   }
   function addBlock(t, n, e) {
-    const l = listAt(T.slot) || (T.slot = '', T.prog);
+    const l = listAt(T.slot) || (T.slot = '', T.at = null, T.prog);
     const b = { t };
+    const i = T.at == null || T.at > l.length ? l.length : T.at;
     if (n) { b.n = n; b.e = e; }
     if (t === 'P') b.b = [];
     if (t === 'I') { b.a = []; b.b = []; }
-    edit(() => l.push(b));
-    if (t === 'P' || t === 'I') T.slot = `${T.slot ? T.slot + '.' : ''}${l.length - 1}.${t === 'P' ? 'b' : 'a'}`;
+    edit(() => l.splice(i, 0, b));
+    T.pick = '';
+    if (t === 'P' || t === 'I') { T.slot = `${T.slot ? T.slot + '.' : ''}${i}.${t === 'P' ? 'b' : 'a'}`; T.at = null; }
+    else T.at = i + 1 >= l.length ? null : i + 1;
     renderProg();
     SFX.tap();
   }
@@ -357,24 +361,33 @@
     const p = path.split('.'), i = +p.pop(), l = listAt(p.join('.'));
     if (!l || !l[i]) return;
     edit(() => l.splice(i, 1));
-    if (T.slot && (T.slot === path || T.slot.startsWith(path + '.') || !listAt(T.slot))) T.slot = '';
+    T.pick = ''; T.slot = p.join('.'); T.at = i >= l.length ? null : i;
     renderProg();
   }
+  /** Mezera před i-tým blokem seznamu: klepnutím se tam přesune kurzor. */
+  function gap(path, i, len) {
+    const on = T.slot === path && (T.at == null ? i === len : T.at === i);
+    return `<span class="cd-gap${on ? ' on' : ''}" data-cd-at="${path}|${i}"></span>`;
+  }
+  function listHtml(list, path) {
+    return list.map((b, i) => gap(path, i, list.length) + blockHtml(b, path ? `${path}.${i}` : `${i}`)).join('') + gap(path, list.length, list.length);
+  }
   function blockHtml(b, path) {
-    const on = T.slot === path;
-    if (b.t === 'P') return `<div class="cd-box rep"><button type="button" class="cd-blk cd-hd" data-cd-del="${path}">🔁 Opakuj <b>${esc(b.e)}</b> ×</button>
+    const pk = T.pick === path ? ' pick' : '';
+    if (b.t === 'P') return `<div class="cd-box rep"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">🔁 Opakuj <b>${esc(b.e)}</b> ×</button>
       ${bodyHtml(b.b, `${path}.b`)}</div>`;
-    if (b.t === 'I') return `<div class="cd-box if"><button type="button" class="cd-blk cd-hd" data-cd-del="${path}">❓ Když je před tebou 🌳</button>
+    if (b.t === 'I') return `<div class="cd-box if"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">❓ Když je před tebou 🌳</button>
       ${bodyHtml(b.a, `${path}.a`)}<span class="cd-else">jinak</span>${bodyHtml(b.b, `${path}.b`)}</div>`;
     const x = BLK[b.t];
-    return `<button type="button" class="cd-blk" data-cd-del="${path}" title="${x.name}">${x.ico}${b.t === 'J' ? ` <b>${esc(b.e)}</b>` : ''}</button>${on ? '' : ''}`;
+    return `<button type="button" class="cd-blk${pk}" data-cd-del="${path}" title="${x.name}">${x.ico}${b.t === 'J' ? ` <b>${esc(b.e)}</b>` : ''}</button>`;
   }
   function bodyHtml(list, path) {
-    return `<div class="cd-body${T.slot === path ? ' sel' : ''}" data-cd-slot="${path}">${list.map((b, i) => blockHtml(b, `${path}.${i}`)).join('')}<span class="cd-plus">+</span></div>`;
+    return `<div class="cd-body${T.slot === path ? ' sel' : ''}" data-cd-slot="${path}">${listHtml(list, path)}<span class="cd-plus">+</span></div>`;
   }
   function renderProg() {
     const el = $('#cdProg');
-    el.innerHTML = T.prog.map((b, i) => blockHtml(b, `${i}`)).join('') + `<span class="cd-plus${T.slot ? '' : ' sel'}">${T.prog.length ? '+' : 'Sem klepnutím přidávej bloky ⬇️'}</span>`;
+    el.innerHTML = (T.prog.length ? listHtml(T.prog, '') : '') + `<span class="cd-plus${T.slot ? '' : ' sel'}">${T.prog.length ? '+' : 'Sem klepnutím přidávej bloky ⬇️'}</span>` +
+      (T.pick ? '<span class="cd-hint">Klepni na vybraný blok ještě jednou = smazat. Nové bloky se vloží za něj.</span>' : '');
     el.classList.toggle('sel', !T.slot);
     const n = count(T.prog);
     $('#cdCount').innerHTML = `Bloků: <b>${n}</b> · ⭐ nejkratší: ${T.task.ref}`;
@@ -506,7 +519,7 @@
   function play() {
     const r = st();
     const task = r.task || newTask();
-    T = { task, prog: [], hist: [], slot: '', run: null, tries: 0,
+    T = { task, prog: [], hist: [], slot: '', at: null, pick: '', run: null, tries: 0,
       car: { x: task.sx, y: task.sy, d: task.sd, ang: task.sd }, coins: [], boxes: [], trees: null };
     resetObjs();
     $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
@@ -745,8 +758,8 @@
     if (an && T.answer) { T.answer(+an.dataset.cdAns); return; }
     if (e.target.closest('#cdRun')) { if (T.run) stopRun(); else run(); return; }
     if (T.run || T.done) return;
-    if (e.target.closest('#cdUndo')) { if (T.hist.length) { T.prog = JSON.parse(T.hist.pop()); if (!listAt(T.slot)) T.slot = ''; renderProg(); } return; }
-    if (e.target.closest('#cdClear')) { if (T.prog.length) { edit(() => { T.prog = []; }); T.slot = ''; renderProg(); } return; }
+    if (e.target.closest('#cdUndo')) { if (T.hist.length) { T.prog = JSON.parse(T.hist.pop()); T.pick = ''; T.at = null; if (!listAt(T.slot)) T.slot = ''; renderProg(); } return; }
+    if (e.target.closest('#cdClear')) { if (T.prog.length) { edit(() => { T.prog = []; }); T.slot = ''; T.at = null; T.pick = ''; renderProg(); } return; }
     const card = e.target.closest('[data-cd-card]');
     if (card) {
       $('#cdCards').hidden = true;
@@ -763,10 +776,18 @@
       return;
     }
     const del = e.target.closest('[data-cd-del]');
-    if (del) { delBlock(del.dataset.cdDel); SFX.tap(); return; }
+    if (del) {
+      const path = del.dataset.cdDel;
+      if (T.pick === path) { delBlock(path); SFX.tap(); return; }
+      const p = path.split('.'), i = +p.pop();
+      T.pick = path; T.slot = p.join('.'); T.at = i + 1 >= listAt(T.slot).length ? null : i + 1;
+      renderProg(); return;
+    }
+    const gp = e.target.closest('[data-cd-at]');
+    if (gp) { const [p, i] = gp.dataset.cdAt.split('|'); const l = listAt(p); T.pick = ''; T.slot = p; T.at = +i >= l.length ? null : +i; renderProg(); return; }
     const sl = e.target.closest('[data-cd-slot]');
-    if (sl) { T.slot = sl.dataset.cdSlot; renderProg(); return; }
-    if (e.target.closest('#cdProg')) { T.slot = ''; renderProg(); }
+    if (sl) { T.slot = sl.dataset.cdSlot; T.at = null; T.pick = ''; renderProg(); return; }
+    if (e.target.closest('#cdProg')) { T.slot = ''; T.at = null; T.pick = ''; renderProg(); }
   });
   // posouvání mapy prstem / myší
   let drag = null;

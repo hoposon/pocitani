@@ -772,6 +772,14 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-body.sel { border-color: #f4a300; }
 .cd-plus { align-self: center; color: #888; font-weight: 800; padding: 0 6px; }
 .cd-plus.sel, .cd-body.sel > .cd-plus { color: #f4a300; }
+.cd-gap { align-self: stretch; min-height: 40px; width: 14px; margin: 0 -7px; position: relative; z-index: 1; cursor: pointer; }
+.cd-gap::after { content: ''; position: absolute; left: 4px; top: -4px; bottom: -4px; width: 6px; border-radius: 3px; }
+.cd-gap:hover::after { background: rgba(244,163,0,.35); }
+.cd-gap.on::after { background: #d62828; animation: cdCaret 1s steps(2) infinite; }
+.cd-prog:not(.sel) > .cd-gap.on::after { display: none; }
+@keyframes cdCaret { 50% { opacity: .25; } }
+.cd-blk.pick { outline: 4px solid #f4a300; outline-offset: 2px; }
+.cd-hint { flex-basis: 100%; font-size: .85rem; color: #8a6d00; font-weight: 700; }
 .cd-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .cd-count { font-weight: 700; }
 .cd-cards { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 50; padding: 12px; }
