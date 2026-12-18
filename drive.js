@@ -7,11 +7,14 @@
    Nitro: 3 správné v řadě = modrý plamen, silnice letí 2× rychleji a další příklad přijede o 2 s dřív.
    Stopař: jednou za jízdu (a když ho mine, ještě jednou) stojí na silnici; najetím nastoupí, kouká z okna
    a pokřikuje (nitro, náraz, cíl).
-   Zatáčky: silnice je opravdová trať. Její osa X(d) se počítá podle ujeté vzdálenosti d ze sklonu,
-   který se střídá: rovinka, plynulý oblouk doleva / doprava, zase rovně, někdy esíčko. Kamera jede
-   bokem s autem, takže u auta je silnice vždy uprostřed a pruhy sedí. Zatáčka se objeví nahoře
-   a ohyb sjíždí k autu. Auto se do ní samo natočí, u krajnice předem upozorní značka. Silnice se
-   kreslí na canvas po proužcích, kameny, stopař, cíl a věci kolem se posunou bokem podle trati.
+   Pohled zezadu za autem: silnice běží do dálky k obzoru (perspektiva na canvasu po řádcích),
+   kameny, stopař a věci kolem přijíždějí z dálky a zvětšují se. Herní logika ale počítá dál
+   „shora“: kámen má y od spawnY() k řádku auta (CAR_LINE) a vzdálenost před autem je jen jiné
+   zobrazení téhož, takže časování (driveSec, rozestupy, rekordy) zůstává stejné.
+   Zatáčky: trať má osu X(d) podle ujeté vzdálenosti d ze sklonu, který se střídá (rovinka,
+   oblouk doleva / doprava, někdy esíčko). Kamera kouká ve směru silnice u auta, takže v dálce
+   se silnice stáčí, kopce na obzoru ujíždějí bokem a auto se do zatáčky lehce nakloní.
+   U krajnice předem upozorní značka. Na ovládání se nic nemění.
    Čas na přečtení: první kámen dorazí k autu driveSec vteřin po tom, co se ukáže příklad,
    takže ani ve vysoké rychlosti nespěchá na počítání.
    Stav: S.drive = { car, kind, best: { 'v4-kind-sec': { time, trace } }, last: { … } }.
@@ -108,9 +111,11 @@
     $('#drvStones').innerHTML = ''; $('#drvSide').innerHTML = '';
     $('#drvBuddy').hidden = true; $('#drvSay').hidden = true; $('#drvRoad').classList.remove('nitro');
     setLane(1);
-    R.H = $('#drvAsphalt').offsetHeight;
+    R.H = $('#drvRoad').offsetHeight;
     R.trk = { xs: [0], base: 0, d: 0, x: 0, s: 0, s0: 0, s1: 0, pos: 0, len: R.H * 1.6, turn: false };
-    extendTrack(R.H * 2);
+    extendTrack(R.H * (FAR + 0.5));
+    for (let z = 40; z < R.H * FAR; z += 70 + Math.random() * 90)   // ať kolem silnice něco je hned od startu
+      R.side.push({ e: pick(SIDE), left: Math.random() < 0.5, z, x: Math.random() });
     nextWave();
     R.raf = requestAnimationFrame(frame);
   }
@@ -136,6 +141,8 @@
   // px mezi kameny: aspoň 1,6 s jízdy a víc než půl silnice, aby šlo počkat, až soused projede, a přejet i o dva pruhy
   const GAP_SEC = 1.6;
   const gap = () => Math.max(R.H * 0.55, pxs() * GAP_SEC);
+  // kameny a stopař se objeví daleko před autem (v perspektivě malé u obzoru)
+  const spawnY = () => -R.H * 0.6;
 
   /* ---------- trať se zatáčkami ---------- */
   const STEP = 6;                         // vzorek osy silnice každých 6 px ujeté vzdálenosti
@@ -151,7 +158,7 @@
     T.s1 = T.s && Math.random() < 0.65 ? 0 : dir * pick(SLOPES);   // z oblouku většinou rovně, někdy esíčko
     if (T.s1 && Math.abs(T.s1) > Math.abs(T.s0) * 0.5) {
       const left = T.s1 < T.s0;
-      R.side.push({ e: left ? '↩️' : '↪️', left, y: H * CAR_LINE - (T.d - R.scroll) - H * 0.6, x: 2, sign: true });
+      R.side.push({ e: left ? '↩️' : '↪️', left, z: T.d - R.scroll - H * 0.6, x: 0, sign: true });
     }
   }
   /** Dopočítá osu trati dopředu až do vzdálenosti upto, staré vzorky za autem zahodí. */
@@ -174,8 +181,25 @@
     const b = Math.min(T.xs.length - 1, a + 1), f = Math.max(0, Math.min(1, i - a));
     return T.xs[a] + (T.xs[b] - T.xs[a]) * f;
   }
-  /** O kolik px bokem je silnice na řádku y obrazovky (u auta 0). */
-  const offAt = y => trackX(R.scroll + R.H * CAR_LINE - y) - trackX(R.scroll);
+  /* ---------- perspektiva (pohled zezadu za autem) ----------
+     z = vzdálenost před autem (0 = předek auta). Měřítko p(z) = ZC / (z + ZC): u auta 1, v dálce → 0.
+     Řádek obrazovky y(z) = obzor + (řádek auta − obzor) · p(z); šířka silnice u auta = 72 % šířky. */
+  const FAR = 8;                          // silnici kreslíme do 8 výšek dopředu
+  const CURVE_K = 6;                      // zesílení zatáček v dálce (jinak by byly skoro neznát)
+  /** Geometrie pohledu pro aktuální rozměry silnice. */
+  function view() {
+    const road = $('#drvRoad'), car = $('#drvCar');
+    const W = road.clientWidth, H = road.clientHeight;
+    const hY = H * 0.3, yc = Math.max(hY + 40, car.offsetTop + 5 + car.offsetHeight * 0.55);
+    return { W, H, hY, yc, zc: R.H * 0.16, half: W * 0.36, laneW: (W * 0.72 - 10) / 3,
+      x0: trackX(R.scroll), s0: (trackX(R.scroll + 20) - trackX(R.scroll - 20)) / 40 };
+  }
+  const pOf = (v, z) => v.zc / (z + v.zc);
+  /** Střed silnice na obrazovce ve vzdálenosti z (zatáčky = odchylka od směru u auta). */
+  function cxOf(v, z, p) {
+    const dev = trackX(R.scroll + z) - v.x0 - v.s0 * z;
+    return v.W / 2 + Math.max(-v.W * 1.5, Math.min(v.W * 1.5, dev * CURVE_K * p));
+  }
 
   /** Další příklad: nad silnicí tři možné výsledky, po driveSec přijede první kámen, další za ním
       (každý v jiném pruhu, s rozestupem). Správný sebrat, špatným se vyhnout. */
@@ -205,46 +229,50 @@
     const dt = R.last ? Math.min(0.1, (ts - R.last) / 1000) : 0;
     R.last = ts;
     R.t += dt;
-    R.H = $('#drvAsphalt').offsetHeight || R.H;
+    R.H = $('#drvRoad').offsetHeight || R.H;
     R.fShow += (R.f - R.fShow) * Math.min(1, dt * 3);
     R.boost += ((nitro() ? 1 : 0) - R.boost) * Math.min(1, dt * 4);
     const dy = pxs() * dt, dRoad = roadPxs() * dt;
     R.scroll += dRoad;
-    extendTrack(R.scroll + R.H * 2);
+    extendTrack(R.scroll + R.H * (FAR + 0.5));
     while (R.trace.length * TRACE_DT <= R.t) R.trace.push(Math.max(0, R.w));
 
     // kameny příkladu: první dojede k autu přesně po driveSec, další s rozestupem za ním
     const carTop = R.H * CAR_LINE, rw = R.row;
     if (rw && rw.next < rw.nums.length) {
       const prev = R.stones.find(s => s.wave === rw.wave && s.idx === rw.next - 1);
-      const go = rw.next === 0 ? R.t >= rw.arrive - (carTop + 4) / pxs() : !prev || prev.y >= -60 + gap();
-      if (go) { R.stones.push({ ...rw.nums[rw.next], idx: rw.next, wave: rw.wave, y: -60, done: false }); rw.next++; }
+      const go = rw.next === 0 ? R.t >= rw.arrive - (carTop - 56 - spawnY()) / pxs() : !prev || prev.y >= spawnY() + gap();
+      // první kámen: když už je na cestu z dálky pozdě, objeví se blíž, aby dojel přesně včas
+      const y = rw.next === 0 ? Math.max(spawnY(), carTop - 56 - pxs() * Math.max(0, rw.arrive - R.t)) : spawnY();
+      if (go) { R.stones.push({ ...rw.nums[rw.next], idx: rw.next, wave: rw.wave, y, done: false }); rw.next++; }
     }
     const h = R.hiker;
     if (h) {
-      if (!h.on && R.t >= h.arrive - (carTop + 4) / pxs()) h.on = true;
+      if (!h.on && R.t >= h.arrive - (carTop - 60 - spawnY()) / pxs()) {
+        h.on = true; h.y = Math.max(spawnY(), carTop - 60 - pxs() * Math.max(0, h.arrive - R.t));
+      }
       if (h.on) h.y += dy;
       if (h.on && !h.done && h.y + 60 >= carTop) {
         h.done = true;
         if (h.lane === R.lane) pickUp(h);
       }
-      if (h.y > R.H + 80 || h.gone) R.hiker = null;
+      if (h.y > carTop + R.H * 0.12 || h.gone) R.hiker = null;
     }
     for (const s of R.stones) {
       s.y += dy;
       if (!s.done && s.y + 56 >= carTop) { s.done = true; touch(s); }
     }
-    R.stones = R.stones.filter(s => s.y < R.H + 60 && !s.gone);
+    R.stones = R.stones.filter(s => s.y < carTop + R.H * 0.12 && !s.gone);
     if (R.w < TASKS && !R.row) nextWave();
 
     // věci kolem silnice (podle ujeté vzdálenosti, takže při rychlosti jich víc)
     R.sideAcc += dRoad;
     if (R.sideAcc > 70 + Math.random() * 90) {
       R.sideAcc = 0;
-      R.side.push({ e: pick(SIDE), left: Math.random() < 0.5, y: -50, x: 1 + Math.random() * 5 });
+      R.side.push({ e: pick(SIDE), left: Math.random() < 0.5, z: R.H * FAR, x: Math.random() });
     }
-    for (const o of R.side) o.y += dRoad;
-    R.side = R.side.filter(o => o.y < R.H + 60);
+    for (const o of R.side) o.z -= dRoad;
+    R.side = R.side.filter(o => o.z > -R.H * 0.1);
 
     if (R.finishY !== null) {
       R.finishY += dRoad;
@@ -301,41 +329,83 @@
     if (R.row && R.row.wave === w) R.row = null;
   }
 
-  /** Silnice na canvas: po proužcích 4 px, každý posunutý bokem podle trati. */
-  function drawRoad() {
-    const cv = $('#drvCanvas'), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  /** Obloha, kopce a silnice do dálky na canvas: řádek po řádku od obzoru dolů. */
+  function drawRoad(v) {
+    const cv = $('#drvCanvas'), { W, H, hY, yc } = v, dpr = window.devicePixelRatio || 1;
     if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const aL = W * 0.14, aW = W * 0.72, inL = aL + 5, inW = aW - 10, cl = R.H * CAR_LINE, x0 = trackX(R.scroll);
-    const BAND = 4;
-    for (let y = 0; y < H; y += BAND) {
-      const d = R.scroll + cl - y - BAND / 2, o = trackX(d) - x0;
-      g.fillStyle = Math.floor(d / 30) % 2 ? '#78c05a' : '#6ab04c';
-      g.fillRect(0, y, W, BAND + 0.5);
-      g.fillStyle = '#eee'; g.fillRect(aL + o, y, aW, BAND + 0.5);
-      g.fillStyle = '#5b5f66'; g.fillRect(inL + o, y, inW, BAND + 0.5);
-      if (((d % 80) + 80) % 80 < 40) {
-        g.fillStyle = 'rgba(255,255,255,.8)';
-        g.fillRect(inL + o + inW / 3 - 3, y, 6, BAND + 0.5);
-        g.fillRect(inL + o + inW * 2 / 3 - 3, y, 6, BAND + 0.5);
+    // obloha a kopce; v zatáčce kopce ujíždějí bokem (podle směru silnice u auta)
+    const sky = g.createLinearGradient(0, 0, 0, hY);
+    sky.addColorStop(0, '#6ec6ff'); sky.addColorStop(1, '#d6f0ff');
+    g.fillStyle = sky; g.fillRect(0, 0, W, hY + 1);
+    const pan = -Math.atan(v.s0) * W * 1.4;
+    g.fillStyle = '#8fbf7a';
+    g.beginPath(); g.moveTo(0, hY + 1);
+    for (let x = 0; x <= W; x += 8) {
+      const u = (x - pan) / W;
+      g.lineTo(x, hY - 14 - 12 * Math.sin(u * 7.1) - 8 * Math.sin(u * 17.3 + 1));
+    }
+    g.lineTo(W, hY + 1); g.closePath(); g.fill();
+    const fz = R.finishY !== null ? R.H * CAR_LINE - R.finishY : null;
+    for (let y = Math.floor(hY) + 1; y < H; y += 2) {
+      const p = (y - hY) / (yc - hY), z = v.zc / p - v.zc;
+      if (z > R.H * FAR) {                         // úplně vzadu jen opar
+        g.fillStyle = '#a9d48f'; g.fillRect(0, y, W, 2.5); continue;
       }
+      const d = R.scroll + z, cx = cxOf(v, z, p), hw = v.half * p, rb = Math.max(1, W * 0.03 * p);
+      g.fillStyle = Math.floor(d / 60) % 2 ? '#78c05a' : '#6ab04c';
+      g.fillRect(0, y, W, 2.5);
+      g.fillStyle = Math.floor(d / 40) % 2 ? '#e63946' : '#f1f1f1';     // červenobílé obrubníky
+      g.fillRect(cx - hw - rb, y, hw * 2 + rb * 2, 2.5);
+      g.fillStyle = '#5b5f66'; g.fillRect(cx - hw, y, hw * 2, 2.5);
+      if (fz !== null && z >= fz - 8 && z < fz + 22) {                   // cílová páska (šachovnice)
+        const n = 12, cw = hw * 2 / n, row = Math.floor((z - fz) / 10);
+        for (let i = 0; i < n; i++) { g.fillStyle = (i + row) % 2 ? '#111' : '#fff'; g.fillRect(cx - hw + i * cw, y, cw + 0.5, 2.5); }
+        continue;
+      }
+      if (((d % 80) + 80) % 80 < 40) {
+        const lw = Math.max(1, 6 * p), li = (hw * 2 - 10 * p) / 3;
+        g.fillStyle = 'rgba(255,255,255,.85)';
+        g.fillRect(cx - hw + 5 * p + li - lw / 2, y, lw, 2.5);
+        g.fillRect(cx - hw + 5 * p + li * 2 - lw / 2, y, lw, 2.5);
+      }
+    }
+    // rychlost: čáry od obzoru k okrajům
+    const fast = Math.max(0, (R.fShow - 0.45) / 0.55) + R.boost * 0.6;
+    if (fast > 0.02) {
+      g.strokeStyle = `rgba(255,255,255,${Math.min(0.7, fast * 0.5).toFixed(2)})`; g.lineWidth = 2;
+      const vx = cxOf(v, R.H * 2, pOf(v, R.H * 2));
+      [-0.3, -0.05, 0.12, 0.88, 1.05, 1.3].forEach((ex, i) => {
+        const a = ((R.scroll * 0.0012 + i * 0.37) % 1), b = Math.min(1, a + 0.18);
+        const pt = u => [vx + (ex * W - vx) * u * u, hY + (H - hY) * u * u];
+        const [x1, y1] = pt(a), [x2, y2] = pt(b);
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      });
     }
   }
 
   function draw() {
-    const H = R.H;
-    drawRoad();
-    const sh = y => `translate:${offAt(y).toFixed(1)}px 0`;
-    $('#drvStones').innerHTML = R.stones.map(s =>
-      `<span class="drv-stone${s.wave === R.w ? ' cur' : ''}" style="left:${s.lane * 33.333 + 6.5}%;top:${s.y}px;${sh(s.y + 28)}">${s.n}</span>`).join('') +
-      (R.finishY !== null ? `<div class="drv-finish" style="top:${R.finishY}px;${sh(R.finishY + 9)}"></div>` : '') +
-      (R.hiker && R.hiker.on ? `<span class="drv-hiker" style="left:${R.hiker.lane * 33.333 + 6.5}%;top:${R.hiker.y}px;${sh(R.hiker.y + 30)}">${R.hiker.e}<small>👍</small></span>` : '');
+    const H = R.H, v = view(), carTop = H * CAR_LINE;
+    drawRoad(v);
+    // věc ve vzdálenosti z, bokem o lx px (měřeno u auta): kotva dole uprostřed, zmenšená perspektivou
+    const place = (z, lx, k = 1) => {
+      const p = pOf(v, z), x = cxOf(v, z, p) + lx * p, y = v.hY + (v.yc - v.hY) * p;
+      return `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;transform:translate(-50%,-100%) scale(${(p * k).toFixed(3)});z-index:${Math.round(1000 - z / 4)}`;
+    };
+    // kameny a stopař se v dálce zmenšují pomaleji než silnice, ať jdou čísla přečíst dřív
+    const big = z => Math.pow(pOf(v, z), -0.35);
+    const fade = z => Math.max(0, Math.min(1, (carTop - spawnY() - z) / (R.H * 0.25)));
+    $('#drvStones').innerHTML = R.stones.map(s => {
+      const z = carTop - 56 - s.y;
+      return `<span class="drv-stone${s.wave === R.w ? ' cur' : ''}" data-lane="${s.lane}" style="${place(z, (s.lane - 1) * v.laneW, big(z))};opacity:${((s.wave === R.w ? 1 : 0.5) * fade(z)).toFixed(2)}">${s.n}</span>`;
+    }).join('') +
+      (R.hiker && R.hiker.on ? `<span class="drv-hiker" style="${place(carTop - 60 - R.hiker.y, (R.hiker.lane - 1) * v.laneW, big(carTop - 60 - R.hiker.y))}">${R.hiker.e}<small>👍</small></span>` : '');
     $('#drvRoad').classList.toggle('nitro', R.boost > 0.3);
-    // auto se natočí podle směru silnice pod sebou
-    const slope = (trackX(R.scroll + 20) - trackX(R.scroll - 20)) / 40;
-    $('#drvCar').style.rotate = `${(Math.atan(slope) * 110 / Math.PI).toFixed(1)}deg`;
+    // v zatáčce se auto nakloní na stranu, kam silnice vpředu uhýbá
+    const bendAhead = (trackX(R.scroll + R.H * 0.9) - trackX(R.scroll + R.H * 0.7)) / (R.H * 0.2) - v.s0;
+    $('#drvCar').style.rotate = `${Math.max(-7, Math.min(7, bendAhead * 30)).toFixed(1)}deg`;
     if (R.sayUntil && R.t > R.sayUntil) { R.sayUntil = 0; $('#drvSay').hidden = true; }
     const rw = R.row, board = rw ? rw.board.join(',') : '';
     if (board !== R.boardKey) {
@@ -343,12 +413,13 @@
       $('#drvChoices').innerHTML = rw ? rw.board.map(n => `<span class="drv-chip">${n}</span>`).join('') : '';
     }
     $('#drvTimer').style.width = `${rw ? Math.min(1, Math.max(0, rw.arrive - R.t) / readSec()) * 100 : 0}%`;
-    const fast = Math.max(0, (R.fShow - 0.45) / 0.55);
-    $('#drvStreaks').style.opacity = fast.toFixed(2);
-    $('#drvStreaks').style.backgroundPositionY = `${(R.scroll * 1.6) % 240}px`;
     $('#drvRoad').classList.toggle('vroom', R.fShow > 0.8);
-    $('#drvSide').innerHTML = R.side.map(o =>
-      `<span style="${o.left ? 'left' : 'right'}:${o.x}%;top:${o.y}px;${sh(o.y + 16)}">${o.e}</span>`).join('');
+    $('#drvSide').innerHTML = R.side.filter(o => o.z < R.H * FAR).map(o => {
+      // domy a stromy jsou velké a v dálce se zmenšují pomaleji než silnice; stojí kus od krajnice, aby ji nezakryly
+      const lx = (o.left ? -1 : 1) * (v.half + (o.sign ? 40 : 80 + o.x * v.W * 0.25));
+      const k = (o.sign ? 2.4 : 4) * Math.pow(pOf(v, o.z), -0.25);
+      return `<span${o.sign ? ' class="sign"' : ''} style="${place(o.z, lx, k)}">${o.e}</span>`;
+    }).join('');
     const kmh = Math.round(R.car.kmh * R.fShow * (1 + 0.3 * R.boost));   // nitro: přes maximum auta
     $('#drvKmh').textContent = kmh;
     R.top = Math.max(R.top, kmh);
@@ -410,8 +481,8 @@
     if (!R || R.over) return;
     if (e.target.closest('#drvLeft')) { setLane(R.lane - 1); return; }
     if (e.target.closest('#drvRight')) { setLane(R.lane + 1); return; }
-    const road = e.target.closest('#drvAsphalt');
-    if (road) { const r = road.getBoundingClientRect(); setLane(Math.floor((e.clientX - r.left) / r.width * 3)); }
+    const road = e.target.closest('#drvRoad');
+    if (road) { const r = road.getBoundingClientRect(); setLane(Math.floor(((e.clientX - r.left) / r.width - 0.14) / 0.72 * 3)); }
   });
   document.addEventListener('keydown', e => {
     if ($('#drive').hidden || !R || R.over) return;

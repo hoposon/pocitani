@@ -81,10 +81,10 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     auta a další příklad přijede o 2 s dřív (nejméně 3 s na přečtení). **Stopař**: jednou za jízdu (když ho mine,
     ještě jednou) stojí na silnici s palcem nahoru; najetím nastoupí, kouká z okna a pokřikuje (nitro, náraz, ujetý
     kámen) a v cíli poděkuje.
-    **Zatáčky**: silnice je opravdová trať (kreslí se na canvas): rovinky se střídají s oblouky doleva a doprava,
-    někdy esíčko. Ohyb se objeví nahoře a sjíždí k autu, kameny a věci kolem jedou po silnici. Kamera jede bokem
-    s autem, takže u auta jsou pruhy pořád na stejném místě; auto se do zatáčky natočí samo, značka u krajnice
-    upozorní předem. Na ovládání se nic nemění.
+    **Pohled zezadu za autem**: silnice běží do dálky k obzoru (canvas, perspektiva), kameny, stopař, domy
+    a stromy přijíždějí z dálky a zvětšují se. Trať má zatáčky (rovinky, oblouky, esíčka): v dálce se silnice
+    stáčí, kopce na obzoru ujíždějí bokem a auto se do zatáčky nakloní; značka u krajnice upozorní předem.
+    Časování (driveSec, rozestupy kamenů, rekordy) je stejné jako dřív, na ovládání se nic nemění.
     12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
