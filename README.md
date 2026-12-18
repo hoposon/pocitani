@@ -249,7 +249,15 @@ které děti na něm počítají, uložit teď, odhlásit zařízení a odkaz na
 ## Lokální spuštění
 
 Na `localhost` / `127.0.0.1` aplikace i stránka pro rodiče volají **lokální API** s testovací databází
-(adresa `http://127.0.0.1:8787`), takže testování nesahá na ostrá data. Potřeba jsou dva servery:
+(adresa `http://127.0.0.1:8787`), takže testování nesahá na ostrá data. Oba servery spustí jeden skript
+(Ctrl+C vypne obojí; `--reset` nejdřív založí čistou testovací databázi):
+
+```bash
+tools/local.sh
+tools/local.sh --reset
+```
+
+Ručně po jednom:
 
 ```bash
 cd api && npm run local:reset   # jen poprvé nebo pro čistý stav: smaže lokální DB a založí testovací rodinu
