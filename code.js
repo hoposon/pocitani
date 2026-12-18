@@ -708,7 +708,7 @@
   }
   function setRunning(on) {
     $('#cdRun').textContent = on ? '⏹ Stop' : '▶ Spustit';
-    const off = on || T.done;
+    const off = !!(on || T.done);
     $('#cdRun').disabled = !!T.done;
     $('#cdPal').classList.toggle('off', off); $('#cdProg').classList.toggle('off', off);
   }
