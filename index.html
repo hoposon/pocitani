@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="style.css?v=2026-12-18T13:17">
+  <link rel="stylesheet" href="style.css?v=2026-12-18T13:27">
 </head>
 <body>
 
@@ -182,6 +182,10 @@
       <span class="mode-emoji">🏎️</span><span class="mode-title">Jízda</span>
       <span class="mode-sub">Jeď svým autem do pruhu se správným výsledkem. Ujedeš duchovi?</span><span class="best" id="drvBest"></span>
     </button>
+    <button class="mode" data-play="rocket">
+      <span class="mode-emoji">🚀</span><span class="mode-title">Raketa</span>
+      <span class="mode-sub">Postav raketu, nalož, spočítej palivo a leť na Měsíc, Mars i dál</span><span class="best" id="rktBest"></span>
+    </button>
     <button class="mode" data-go="store" id="storeTile">
       <span class="mode-emoji">🏬</span><span class="mode-title">Můj obchod</span>
       <span class="mode-sub">Za tržbu kup nové zboží a vybavení</span><span class="best" id="storeCash"></span>
@@ -223,6 +227,26 @@
     <div class="row-btns drv-ctrl"><button class="btn" type="button" id="drvLeft" aria-label="Doleva">◀</button><button class="btn" type="button" id="drvRight" aria-label="Doprava">▶</button></div>
   </div>
   <div class="game-end" id="drvEnd" hidden></div>
+</section>
+
+<section id="rocket" class="screen" hidden>
+  <header class="game-head">
+    <button class="icon-btn" data-go="games" aria-label="Konec">✖</button>
+    <div class="rkt-head"><div class="drv-task" id="rktHead"></div></div>
+    <div class="score" id="rktScore"></div>
+  </header>
+  <div id="rktBox"></div>
+  <div id="rktFly" hidden>
+    <div class="msg" id="rktFlyMsg"></div>
+    <div class="drv-board"><div class="rkt-task drv-task" id="rktTask"></div><div class="drv-choices" id="rktChoices"></div><div class="drv-timebar"><i id="rktTimer"></i></div></div>
+    <div class="rkt-space" id="rktSpace">
+      <div class="rkt-planet-fly" id="rktPlanet" hidden></div>
+      <div id="rktRocks"></div>
+      <div class="rkt-ship" id="rktShip"><span>🚀</span><i class="rkt-fire"></i></div>
+      <div class="rkt-hud"><b id="rktSpeed"></b><span id="rktProg"></span></div>
+    </div>
+    <div class="row-btns drv-ctrl"><button class="btn" type="button" id="rktLeft" aria-label="Doleva">◀</button><button class="btn" type="button" id="rktRight" aria-label="Doprava">▶</button></div>
+  </div>
 </section>
 
 <section id="shop" class="screen" hidden>
@@ -322,16 +346,17 @@
   </div>
 </section>
 
-<script src="version.js?v=2026-12-18T13:17"></script>
-<script src="word-problems.js?v=2026-12-18T13:17"></script>
-<script src="problems.js?v=2026-12-18T13:17"></script>
-<script src="cars.js?v=2026-12-18T13:17"></script>
-<script src="levels.js?v=2026-12-18T13:17"></script>
-<script src="shared.js?v=2026-12-18T13:17"></script>
-<script src="app.js?v=2026-12-18T13:17"></script>
-<script src="shop-items.js?v=2026-12-18T13:17"></script>
-<script src="clock.js?v=2026-12-18T13:17"></script>
-<script src="drive.js?v=2026-12-18T13:17"></script>
-<script src="games.js?v=2026-12-18T13:17"></script>
+<script src="version.js?v=2026-12-18T13:27"></script>
+<script src="word-problems.js?v=2026-12-18T13:27"></script>
+<script src="problems.js?v=2026-12-18T13:27"></script>
+<script src="cars.js?v=2026-12-18T13:27"></script>
+<script src="levels.js?v=2026-12-18T13:27"></script>
+<script src="shared.js?v=2026-12-18T13:27"></script>
+<script src="app.js?v=2026-12-18T13:27"></script>
+<script src="shop-items.js?v=2026-12-18T13:27"></script>
+<script src="clock.js?v=2026-12-18T13:27"></script>
+<script src="drive.js?v=2026-12-18T13:27"></script>
+<script src="rocket.js?v=2026-12-18T13:27"></script>
+<script src="games.js?v=2026-12-18T13:27"></script>
 </body>
 </html>

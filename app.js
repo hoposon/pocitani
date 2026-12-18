@@ -195,6 +195,7 @@ function loadState() {
     dailyBonus: s.dailyBonus || null,  // { day, mode, left }: dnešní bonusová hra
     levels: s.levels || null,          // odemykání: dohraná kola, oznámené položky (levels.js)
     drive: s.drive || null,            // Jízda: auto, příklady, rekordy a duch (drive.js)
+    rocket: s.rocket || null,          // Raketa: prach, díly v hangáru, navštívené planety (rocket.js)
     syncQueue: (s.syncQueue || []).filter(r => r && r.uid), // staré řádky pro Google Tabulku se zahodí
     lastSync: s.lastSync || 0,
     syncError: s.syncError || '',
@@ -1365,7 +1366,7 @@ function revealReward(got, max) {
    dílek auta (nebo nálepka) navíc. Když hraje potřetí za sebou totéž, místo bonusového příkladu
    se nabídne jiná hra. */
 const BONUS_MODES = ['desitka', 'addsub', 'mul', 'word', 'clock'];
-const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', drive: 'Jízda' };
+const OTHER_GAMES = { tiles10: 'Desítky', tiles100: 'Stovky', shop20: 'Obchod', shop100: 'Velký obchod', shopmul: 'Tržnice', drive: 'Jízda', rocket: 'Raketa' };
 const BONUS_ROUNDS = 2;
 const playName = k => MODE_NAME[k] || OTHER_GAMES[k] || ({ quartet: 'Autokvarteto' })[k] || k;   // quartet: zrušená hra, ve starých záznamech
 function notePlay(key) {
@@ -1903,6 +1904,7 @@ function mergeKid(base, local, server, path = '') {
   if (typeof local === 'number' && typeof server === 'number') {
     if (/(^|\.)last(\.|$)|^lastRound/.test(path)) return local;
     if (/(^|\.)best(\.|$)/.test(path)) return Math.max(local, server);
+    if (/^rocket\.up\./.test(path)) return Math.max(local, server);   // díl koupený na dvou zařízeních není 2× lepší
     const b = typeof base === 'number' ? base : 0;
     return Math.round((server + local - b) * 100) / 100;
   }

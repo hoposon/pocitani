@@ -33,6 +33,7 @@
     $('#storeCash').textContent = `V pokladně ${S.shop.cash} Kč · vybaveno ${S.shop.owned.length} z ${UPGRADES.length}`;
     $('#gamesOrder').innerHTML = orderBox();
     if (window.driveMenu) driveMenu();
+    if (window.rocketMenu) rocketMenu();
     markLocks($('#games'), 'play');
     showOrderNews();
     showUnlocks();
@@ -624,7 +625,7 @@
     if (play) {
       const key = play.dataset.play || play.dataset.again;
       if (play.dataset.play && !isOpen(key)) { lockedTap(play); return; }
-      if (key.startsWith('tiles')) startTiles(key); else if (key === 'drive') openDrive(); else startShop(key);
+      if (key.startsWith('tiles')) startTiles(key); else if (key === 'drive') openDrive(); else if (key === 'rocket') openRocket(); else startShop(key);
       return;
     }
     const t = e.target.closest('[data-tile]');

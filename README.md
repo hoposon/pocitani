@@ -91,6 +91,14 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     okénko = závora se zvedne a nitro, špatné = závora a zpomalení. Benzínka a mýto se do hvězd nepočítají.
     8 příkladů, rekord = čas v cíli (nové rekordy „v5“, starší z 12 příkladů se neukazují); soupeř je „duch“
     vlastní nejlepší jízdy na liště vpravo.
+  - **Raketa** (`rocket.js`): mise do vesmíru, každý krok je výpočet podle zvoleného počítání (Přes desítku,
+    Sčítání a odčítání, Násobilka). Vybrat cíl (Měsíc, Mars, Jupiter, Saturn, Neptun), klepáním postavit raketu
+    z motoru, nádrže a kabiny (kolik váží raketa?), naložit náklad (raketa + náklad, u násobilky n beden po w t),
+    natankovat tlačítky +1 / +5 / +10 podle pravidla na obrazovce (vzdálenost + váha, u násobilky dílky × spotřeba).
+    Málo paliva = raketa v půlce cesty otočí a tankuje se znovu, přesně na litr = bonus. Pak odpočet a let:
+    řady tří asteroidů s výsledky příkladu, prolétnout správným (✨ krystal). Po přistání ✨ hvězdný prach podle
+    cíle a podílu správných. V Hangáru se za prach kupuje větší nádrž (další planety), silnější motor (rychlejší
+    let, víc prachu) a větší kabina (víc nákladu). Stav v `S.rocket`, díly se při slučování berou jako maximum.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
