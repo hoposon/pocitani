@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "schema": "wrangler d1 execute pocitani --remote --file=schema.sql"
+    "schema": "wrangler d1 execute pocitani --remote --file=schema.sql",
+    "local": "wrangler dev --local --port 8787 --ip 127.0.0.1",
+    "local:reset": "node seed-local.mjs"
   },
   "author": "",
   "license": "ISC",

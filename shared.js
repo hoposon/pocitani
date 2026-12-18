@@ -5,7 +5,15 @@ const fmtKc = n => `${kcNum(n)} Kč`;
 // Sdílené mezi aplikací (index.html) a stránkou pro rodiče (rodice.html):
 // výchozí nastavení, formulář nastavení a volání API.
 
-const API_BASE = 'https://pocitani-api.pocitani-api.workers.dev';
+// Na localhost/127.0.0.1 lokální API s testovací databází (api/: npm run local), jinak ostré.
+// Ostré API i lokálně: přidej do adresy ?api=prod (zapamatuje se, zpět ?api=local).
+const API_BASE = (() => {
+  const prod = 'https://pocitani-api.pocitani-api.workers.dev';
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return prod;
+  const q = new URLSearchParams(location.search).get('api');
+  if (q === 'prod' || q === 'local') localStorage.setItem('pocitani.api', q);
+  return localStorage.getItem('pocitani.api') === 'prod' ? prod : 'http://127.0.0.1:8787';
+})();
 
 async function api(path, { method = 'GET', body, token } = {}) {
   const headers = {};

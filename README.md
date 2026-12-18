@@ -248,11 +248,19 @@ které děti na něm počítají, uložit teď, odhlásit zařízení a odkaz na
 
 ## Lokální spuštění
 
+Na `localhost` / `127.0.0.1` aplikace i stránka pro rodiče volají **lokální API** s testovací databází
+(adresa `http://127.0.0.1:8787`), takže testování nesahá na ostrá data. Potřeba jsou dva servery:
+
 ```bash
-python3 -m http.server 8765
+cd api && npm run local:reset   # jen poprvé nebo pro čistý stav: smaže lokální DB a založí testovací rodinu
+cd api && npm run local         # lokální API na 127.0.0.1:8787 (Worker + D1 na tomhle počítači)
+python3 -m http.server 8765     # aplikace, z kořene repozitáře
 ```
 
-Pak otevři http://localhost:8765.
+Pak otevři http://localhost:8765 a přihlas se jako `rodic@pocitani.test` / `testtest`
+(děti Testík a Testička; pozvánka pro další rodinu `LOKAL-TEST`). Před `local:reset` zastav `npm run local`.
+
+Ostré API i lokálně: otevři `http://localhost:8765/?api=prod` (zapamatuje se), zpět `?api=local`.
 
 ## Nasazení
 
