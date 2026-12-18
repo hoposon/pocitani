@@ -1906,7 +1906,7 @@ function mergeKid(base, local, server, path = '') {
     if (/(^|\.)last(\.|$)|^lastRound/.test(path)) return local;
     if (/(^|\.)best(\.|$)/.test(path)) return Math.max(local, server);
     if (/^rocket\.up\./.test(path)) return Math.max(local, server);   // díl koupený na dvou zařízeních není 2× lepší
-    if (path === 'code.slots') return Math.max(local, server);
+    if (path === 'code.slots' || /^code\.tools\./.test(path)) return Math.max(local, server);
     const b = typeof base === 'number' ? base : 0;
     return Math.round((server + local - b) * 100) / 100;
   }
@@ -1927,7 +1927,7 @@ function mergeKid(base, local, server, path = '') {
     return out;
   }
   if (isObj(local) && isObj(server)) {
-    if (/^code\.(pos|task)$/.test(path)) return clone(local);     // poloha auta a rozdělaný úkol: platí ten z tohohle zařízení
+    if (/^code\.(pos|mpos|task)$/.test(path)) return clone(local);     // poloha auta a rozdělaný úkol: platí ten z tohohle zařízení
     if (/^drive\.best\.[^.]+$/.test(path)) return clone((local.time || 1e9) <= (server.time || 1e9) ? local : server);
     const out = {};
     for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {

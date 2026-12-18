@@ -130,7 +130,17 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
-    které vydělávají dvakrát víc). Stav: `coins`, `slots` (při slučování maximum), `built` [[x, y, id]], `fx`.
+    které vydělávají dvakrát víc). Když program nebyl nejkratší, jde úkol hned **✂️ zkusit kratší**: stejný úkol
+    se stejným programem k úpravě, za nejkratší +5 🪙 (nic jiného se znovu nevyplácí, počet úkolů se nezvýší).
+    **🗺️ Volná jízda**: bez úkolu, program jede z místa, kde auto stojí (a tam zůstane). Ve Stavebninách:
+    🎮 *Jízda šipkami* (50 🪙, do konce dneška; ↰ ⬆️ ↱ na obrazovce i šipky na klávesnici), 🚜 *Stavební stroj*
+    (40 🪙; jezdí i po trávě, bloky 🛣️ Pokládej silnici / ✋ Přestaň, 1 🪙 za políčko, křižovatky vzniknou samy),
+    💥 *Bourání* (60 🪙; blok Zbourej – dům, strom, silnici i vlastní stavbu před strojem) a 🪝 *Jeřáb* (80 🪙;
+    Zvedni / Polož – přenese stavbu i dům z města). Úpravy města jsou v `S.code.ed` (x·2048+y → 'r' silnice /
+    'g' tráva) a platí i pro úkoly, které se generují až z aktuálního města. Když si auto odřízne cestu,
+    odtahovka ho vrátí na start (a silnice kolem startu opraví).
+    Stav: `coins`, `slots` a `tools` (při slučování maximum), `built` [[x, y, id]] (id stavby nebo „o:🏡“
+    přenesený dům), `fx`, `ed`, `free` (den průkazu), `mpos` (stroj), `carry` (co stroj veze).
     Stav v `S.code` (vše se při načtení převádí na čísla v rozsahu); poloha auta a rozdělaný úkol se při slučování
     berou z daného zařízení, odkryté buňky se sjednotí.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se

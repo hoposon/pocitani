@@ -845,3 +845,7 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-pal-b.mk.on { background: #f4a300; color: #fff; }
 .cd-pal-hint { align-self: center; font-size: .85rem; color: #777; }
 .cd-blk.cd-fx { background: #7b2cbf; }
+.cd-veh { margin: 0 0 4px; }
+.cd-arrows { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.cd-arrows .cd-card { width: 64px; padding: 10px 0; font-size: 1.6rem; }
+.cd-arrows span { font-size: .85rem; color: #555; }

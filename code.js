@@ -71,6 +71,16 @@
     { id: 'plant', e: '🏭', name: 'Elektrárna', price: 300, r: 15 },
   ];
   const BY_ID = Object.fromEntries([...BUILD, ...POWER].map(x => [x.id, x]));
+  // Volná jízda: stavební stroj a jeho nástroje (bloky), jízda šipkami na celý den
+  const TOOLS = [
+    { id: 'mach', e: '🚜', name: 'Stavební stroj', price: 40, info: 'jezdí i po trávě a staví silnice: 🛣️ Pokládej / ✋ Přestaň (1 🪙 za políčko)' },
+    { id: 'demo', e: '💥', name: 'Bourání', price: 60, info: 'blok 💥 Zbourej: zbourá, co je před strojem (dům, strom, silnici)' },
+    { id: 'crane', e: '🪝', name: 'Jeřáb', price: 80, info: 'bloky 🪝 Zvedni a 📍 Polož: přenese stavbu nebo dům jinam' },
+  ];
+  const PASS_PRICE = 50;
+  const OBJS = new Set(DIST.flatMap(d => d.objs).filter(Boolean));
+  /** Stavba podle id: koupená (BUILD/POWER) nebo přenesený dům z města („o:🏡“). */
+  const bInfo = id => BY_ID[id] || (typeof id === 'string' && id.startsWith('o:') && OBJS.has(id.slice(2)) ? { id, e: id.slice(2), inc: 0 } : null);
   const SLOT_PRICE = [30, 60, 100, 150, 200];             // 1. až 5. vlastní blok
   const FX_ICONS = ['🔄', '🦘', '🌀', '🐌', '🚀', '🐸', '⭐', '🎯'];
   const COIN = { task: 5, short: 5, clean: 3, fx: 2 };
@@ -105,9 +115,14 @@
     return h(i, j, 2) < DIST[d].p;
   }
   const RC = new Map();
+  /** Úpravy města stavebním strojem: S.code.ed[x * 2048 + y] = 'r' silnice / 'g' srovnáno do trávy. */
+  const edAt = (x, y) => (S.code && S.code.ed ? S.code.ed[x * 2048 + y] : undefined);
   function road(x, y) {
     if (x < 0 || y < 0 || x >= WN || y >= WN) return false;
     const k = x * 2048 + y;
+    const e = S.code && S.code.ed && S.code.ed[k];
+    if (e === 'r') return true;
+    if (e === 'g') return false;
     let v = RC.get(k);
     if (v !== undefined) return v;
     const ox = x & 1, oy = y & 1;
@@ -120,7 +135,7 @@
     return v;
   }
   function water(x, y) { return district(x, y) === 4 && h(Math.floor(x / 3), Math.floor(y / 3), 9) < 0.22; }
-  function objAt(x, y) { const o = DIST[district(x, y)].objs; return o[Math.floor(h(x, y, 3) * o.length)]; }
+  function objAt(x, y) { if (edAt(x, y) === 'g') return ''; const o = DIST[district(x, y)].objs; return o[Math.floor(h(x, y, 3) * o.length)]; }
 
   /* ---------- stav ---------- */
   const int = (v, lo, hi, def = lo) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
@@ -130,7 +145,7 @@
     const x = {
       type: t.type, sx: int(t.sx, 0, WN - 1), sy: int(t.sy, 0, WN - 1), sd: int(t.sd, 0, 3),
       tx: int(t.tx, 0, WN - 1), ty: int(t.ty, 0, WN - 1), dest: int(t.dest, 0, DESTS.length - 1),
-      ref: int(t.ref, 1, 99, 9), fuel: int(t.fuel, 0, 999), lvl: int(t.lvl, 0, 9), news: int(t.news, 0, 9),
+      ref: int(t.ref, 1, 99, 9), fuel: int(t.fuel, 0, 999), lvl: int(t.lvl, 0, 9), news: int(t.news, 0, 9), tow: int(t.tow, 0, 1), retry: int(t.retry, 0, 1),
       coins: pts(t.coins, 6), tolls: pts(t.tolls, 3), boxes: pts(t.boxes, 8), spots: pts(t.spots, 4),
     };
     return road(x.sx, x.sy) && road(x.tx, x.ty) ? x : null;
@@ -147,10 +162,22 @@
     r.seen = Array.isArray(r.seen) ? r.seen.filter(v => Number.isInteger(v) && v >= 0 && v < 512 * 512).slice(-200000) : [];
     r.task = cleanTask(r.task);
     r.coins = int(r.coins, 0, 1e7);
+    const ed = {};
+    if (r.ed && typeof r.ed === 'object' && !Array.isArray(r.ed)) {
+      let n = 0;
+      for (const [k, v] of Object.entries(r.ed)) { if (n >= 20000) break; const kk = +k; if (Number.isInteger(kk) && kk >= 0 && kk < 2048 * 2048 && (kk % 2048) < WN && (v === 'r' || v === 'g')) { ed[kk] = v; n++; } }
+    }
+    r.ed = ed;
+    const tl = r.tools && typeof r.tools === 'object' ? r.tools : {};
+    r.tools = Object.fromEntries(TOOLS.map(t => [t.id, int(tl[t.id], 0, 1)]));
+    r.free = typeof r.free === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.free) ? r.free : '';
+    r.carry = bInfo(r.carry) ? r.carry : null;
+    const mp = r.mpos || {};
+    r.mpos = { x: int(mp.x, 0, WN - 1, r.pos.x), y: int(mp.y, 0, WN - 1, r.pos.y), d: int(mp.d, 0, 3, r.pos.d) };
     r.slots = int(r.slots, 0, SLOT_PRICE.length);
     const taken = new Set();
     r.built = (Array.isArray(r.built) ? r.built : []).filter(b => {
-      if (!Array.isArray(b) || !BY_ID[b[2]]) return false;
+      if (!Array.isArray(b) || !bInfo(b[2])) return false;
       const x = int(b[0], 0, WN - 1), y = int(b[1], 0, WN - 1), k = x * 2048 + y;
       if (x !== b[0] || y !== b[1] || taken.has(k) || road(x, y)) return false;
       taken.add(k); return true;
@@ -183,13 +210,13 @@
     if (BMAP_OF !== r.built || BMAP_N !== r.built.length) { BMAP = new Map(r.built.map(b => [b[0] * 2048 + b[1], b[2]])); BMAP_OF = r.built; BMAP_N = r.built.length; }
     return BMAP;
   }
-  const plants = () => S.code.built.filter(b => BY_ID[b[2]].r);
-  const powered = (x, y, pl = plants()) => pl.some(p => Math.max(Math.abs(p[0] - x), Math.abs(p[1] - y)) <= BY_ID[p[2]].r);
+  const plants = () => S.code.built.filter(b => bInfo(b[2]).r);
+  const powered = (x, y, pl = plants()) => pl.some(p => Math.max(Math.abs(p[0] - x), Math.abs(p[1] - y)) <= bInfo(p[2]).r);
   /** Příjem staveb za jeden úkol (stavba s elektřinou dvojnásobek). */
   function income() {
     const pl = plants();
     let n = 0, lit = 0;
-    S.code.built.forEach(b => { const x = BY_ID[b[2]]; if (!x.inc) return; const on = powered(b[0], b[1], pl); n += x.inc * (on ? 2 : 1); if (on) lit++; });
+    S.code.built.forEach(b => { const x = bInfo(b[2]); if (!x.inc) return; const on = powered(b[0], b[1], pl); n += x.inc * (on ? 2 : 1); if (on) lit++; });
     return { n, lit };
   }
   const owned = id => S.code.built.filter(b => b[2] === id).length;
@@ -284,9 +311,14 @@
         }
       }
     }
-    // auto uvízlo někde bez úkolu: zpátky na start
+    // auto uvízlo někde bez úkolu: odtahovka na start (a kdyby byl start odříznutý, opraví silnice kolem něj)
     r.pos = { x: SX, y: SY, d: 1 };
-    const t = makeTask('go', 0);
+    let t = makeTask('go', 0);
+    if (!t) {
+      for (const k of Object.keys(r.ed)) { const x = Math.floor(k / 2048), y = k % 2048; if (r.ed[k] === 'g' && Math.max(Math.abs(x - SX), Math.abs(y - SY)) <= 12) delete r.ed[k]; }
+      t = makeTask('go', 0);
+    }
+    if (t) t.tow = 1;
     r.task = t; save(); return t;
   }
   function pickTarget(D, lo, hi, ok = () => true) {
@@ -412,6 +444,11 @@
     P: { ico: '🔁', name: 'Opakuj', lvl: 3 },
     D: { ico: '📦', name: 'Doruč', lvl: 3 },
     I: { ico: '❓', name: 'Když strom', lvl: 4 },
+    S: { ico: '🛣️', name: 'Pokládej silnici', lvl: 99, tool: 'mach' },
+    X: { ico: '✋', name: 'Přestaň', lvl: 99, tool: 'mach' },
+    Z: { ico: '💥', name: 'Zbourej', lvl: 99, tool: 'demo' },
+    U: { ico: '🪝', name: 'Zvedni', lvl: 99, tool: 'crane' },
+    K: { ico: '📍', name: 'Polož', lvl: 99, tool: 'crane' },
   };
   const bloku = n => `${n} ${n === 1 ? 'blok' : n >= 2 && n <= 4 ? 'bloky' : 'bloků'}`;
   const count = list => list.reduce((s, b) => s + 1 + (b.b ? count(b.b) : 0) + (b.a ? count(b.a) : 0), 0);
@@ -478,12 +515,12 @@
       (T.pick ? '<span class="cd-hint">Klepni na vybraný blok ještě jednou = smazat. Nové bloky se vloží za něj.</span>' : '');
     el.classList.toggle('sel', !T.slot);
     const n = count(T.prog);
-    $('#cdCount').innerHTML = `Bloků: <b>${n}</b> · ✂️ nejkratší: ${T.task.ref}`;
+    $('#cdCount').innerHTML = T.free ? `Bloků: <b>${n}</b>` : `Bloků: <b>${n}</b> · ✂️ nejkratší: ${T.task.ref}`;
     $('#cdUndo').disabled = !T.hist.length;
   }
   function renderPal() {
     const lvl = T.task.lvl >= 5 ? 9 : T.task.lvl, r = st();
-    $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => x.lvl <= lvl).map(([k, x]) =>
+    $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => x.lvl <= lvl || (T.free && T.veh === 'mach' && x.tool && r.tools[x.tool])).map(([k, x]) =>
       `<button type="button" class="cd-pal-b" data-cd-add="${k}"><span>${x.ico}</span>${x.name}${k === 'J' ? ' N' : k === 'P' ? ' N×' : ''}</button>`).join('') +
       r.fx.map(f => `<button type="button" class="cd-pal-b fx" data-cd-add="C:${f.id}" title="${esc(fxText(f.p))}"><span>${f.ico}</span>${fxText(f.p, 4)}</button>`).join('') +
       (r.slots > r.fx.length ? `<button type="button" class="cd-pal-b mk${T.mk ? ' on' : ''}" data-cd="mk"><span>🧩</span>${T.mk ? 'Zrušit' : 'Udělej blok'}</button>`
@@ -609,7 +646,7 @@
       const dd = district(x, y);
       if (road(x, y)) {
         g.fillStyle = '#7d828a'; g.fillRect(px, py, z + 1, z + 1);
-        if (!V.over && z >= 24) {
+        if (!V.over && z >= 24 && edAt(x, y) !== 'r') {
           g.fillStyle = 'rgba(255,255,255,.75)';
           const ox = x & 1, oy = y & 1, w = Math.max(2, z * 0.06);
           if (ox) g.fillRect(px + z * 0.25, py + z / 2 - w / 2, z * 0.5, w);
@@ -622,11 +659,11 @@
       g.fillStyle = DIST[dd].ground; g.fillRect(px, py, z + 1, z + 1);
       const b = bm.size ? bm.get(x * 2048 + y) : null;
       if (b) {
-        const on = BY_ID[b].r || (pl.length && powered(x, y, pl));
+        const bi = bInfo(b), on = bi.inc || bi.r ? bi.r || (pl.length && powered(x, y, pl)) : false;
         if (V.over) { g.fillStyle = on ? '#ffd166' : '#e76f51'; g.fillRect(px, py, z + 1, z + 1); continue; }
         if (on) { g.fillStyle = '#ffe58a'; g.beginPath(); g.roundRect(px + z * 0.06, py + z * 0.06, z * 0.88, z * 0.88, z * 0.2); g.fill();
           g.strokeStyle = 'rgba(255,190,0,.9)'; g.lineWidth = Math.max(2, z * 0.06); g.stroke(); }
-        g.font = `${z * 0.86}px serif`; g.fillText(BY_ID[b].e, px + z / 2, py + z * 0.55);
+        g.font = `${z * 0.86}px serif`; g.fillText(bi.e, px + z / 2, py + z * 0.55);
         continue;
       }
       if (!V.over) { const o = objAt(x, y); if (o) { g.font = `${z * 0.72}px serif`; g.fillText(o, px + z / 2, py + z * 0.55); } }
@@ -641,8 +678,13 @@
     // cíl
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
     g.strokeStyle = `rgba(255,209,102,${0.5 + pulse * 0.5})`; g.lineWidth = Math.max(2, z * 0.1);
-    g.beginPath(); g.arc(sx(t.tx) + z / 2, sy(t.ty) + z / 2, z * (V.over ? 2.5 : 0.62), 0, Math.PI * 2); g.stroke();
-    if (t.type !== 'post') icon([t.tx, t.ty], DESTS[t.dest][0], V.over ? 3 : 0.8);
+    if (!T.free) {
+      g.beginPath(); g.arc(sx(t.tx) + z / 2, sy(t.ty) + z / 2, z * (V.over ? 2.5 : 0.62), 0, Math.PI * 2); g.stroke();
+      if (t.type !== 'post') icon([t.tx, t.ty], DESTS[t.dest][0], V.over ? 3 : 0.8);
+    } else if (!V.over) {
+      const r = S.code, o = T.veh === 'mach' ? r.pos : (r.tools.mach ? r.mpos : null);
+      if (o) { g.globalAlpha = 0.7; icon([o.x, o.y], T.veh === 'mach' ? '🚗' : '🚜', 0.7); g.globalAlpha = 1; }
+    }
     if (V.over) { drawCar(g, sx, sy, z, 3); return; }
     T.coins.forEach(c => { if (c.got) return; icon(c.p, '🪙', 0.6); g.font = `bold ${z * 0.32}px sans-serif`; g.fillStyle = '#5a3a00'; g.fillText(c.v, sx(c.p[0]) + z * 0.78, sy(c.p[1]) + z * 0.22); });
     t.tolls.forEach(p => icon(p, '🚧', 0.7));
@@ -652,6 +694,14 @@
   }
   function drawCar(g, sx, sy, z, k) {
     const c = T.car, car = carOf();
+    if (T.veh === 'mach') {
+      const cx = sx(c.x) + z / 2, cy = sy(c.y) + z / 2;
+      g.font = `${z * 0.85 * k}px serif`; g.fillText('🚜', cx, cy + z * 0.05);
+      g.save(); g.translate(cx, cy); g.rotate(c.ang * Math.PI / 2); g.fillStyle = '#e63946';
+      g.beginPath(); g.moveTo(0, -z * 0.62 * k); g.lineTo(-z * 0.14 * k, -z * 0.42 * k); g.lineTo(z * 0.14 * k, -z * 0.42 * k); g.fill(); g.restore();
+      if (T.carry) { g.font = `${z * 0.5 * k}px serif`; g.fillText(bInfo(T.carry).e, cx + z * 0.32, cy - z * 0.38); }
+      return;
+    }
     g.save();
     g.translate(sx(c.x) + z / 2, sy(c.y) + z / 2);
     g.rotate(c.ang * Math.PI / 2);
@@ -711,6 +761,7 @@
         : '<p class="note">V garáži zatím nemáš žádné auto, pojedeš červeným autíčkem. Auta získáš za počítání.</p>'}
       <div class="cd-stats">🪙 ${r.coins} mincí · 🏗️ ${r.built.length} staveb${inc.n ? ` (+${inc.n} 🪙 za úkol)` : ''} · 🏁 ${r.done} úkolů · 🗺️ ${DIST[district(r.pos.x, r.pos.y)].name} · bloky: ${Object.values(BLK).filter(b => b.lvl <= lvl).map(b => b.ico).join(' ')}</div>
       <div class="row-btns"><button class="btn btn-primary" type="button" data-cd="play">${r.task ? 'Pokračovat v úkolu ▶' : 'Jedeme! ▶'}</button>
+        <button class="btn" type="button" data-cd="free">🗺️ Volná jízda</button>
         <button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button>
         <button class="btn" type="button" data-go="games">Jiná hra</button></div>`;
   }
@@ -737,6 +788,14 @@
           <span class="cd-item-e">🧩</span><b>${r.slots ? 'Další vlastní blok' : 'Vlastní blok'}</b><small>máš ${r.slots} z ${SLOT_PRICE.length}</small><span class="cd-price">${slot} 🪙</span></button>` : ''}
         ${r.fx.map(f => `<div class="cd-item own"><span class="cd-item-e">${f.ico}</span><small>${esc(fxText(f.p))}</small>
           <button type="button" class="btn small" data-cd-fxdel="${f.id}">${T.fxDel === f.id ? 'Opravdu smazat?' : '🗑️'}</button></div>`).join('')}</div>
+      <h4>🚜 Volná jízda a stavění</h4>
+      <p class="note">Ve 🗺️ Volné jízdě jezdíš městem bez úkolu. Stavebním strojem pokládáš silnice (křižovatky vzniknou samy), bouráš a přenášíš stavby – všechno programem z bloků.</p>
+      <div class="cd-shop-grid">${TOOLS.map(x => r.tools[x.id] ? `<div class="cd-item own"><span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${x.info}</small><span class="cd-price">✓ máš</span></div>`
+          : `<button type="button" class="cd-item${r.coins >= x.price && (x.id === 'mach' || r.tools.mach) ? '' : ' poor'}" data-cd-buy="t:${x.id}"${r.coins >= x.price && (x.id === 'mach' || r.tools.mach) ? '' : ' disabled'}>
+          <span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${x.info}${x.id === 'mach' || r.tools.mach ? '' : ' (nejdřív stavební stroj)'}</small><span class="cd-price">${x.price} 🪙</span></button>`).join('')}
+        ${passOn() ? `<div class="cd-item own"><span class="cd-item-e">🎮</span><b>Jízda šipkami</b><small>platí do konce dneška</small><span class="cd-price">✓ máš</span></div>`
+          : `<button type="button" class="cd-item${r.coins >= PASS_PRICE ? '' : ' poor'}" data-cd-buy="pass"${r.coins >= PASS_PRICE ? '' : ' disabled'}>
+          <span class="cd-item-e">🎮</span><b>Jízda šipkami</b><small>ve Volné jízdě řídíš auto šipkami bez programu, do konce dneška</small><span class="cd-price">${PASS_PRICE} 🪙</span></button>`}</div>
       <h4>🏠 Stavby do města</h4>
       <p class="note">Postavíš je na volné místo na mapě. Po každém úkolu ti něco vydělají.</p>
       <div class="cd-shop-grid">${BUILD.map(x => card(x, 'b')).join('')}</div>
@@ -754,6 +813,19 @@
       $('#cdCards').hidden = true;
       head($('#cdHead').innerHTML, score()); renderPal();
       msg(`🧩 Máš vlastní blok! Klepni dole na <b>🧩 Udělej blok</b>, pak na první a poslední blok v programu, ze kterých ho chceš složit.`, 'good');
+      return;
+    }
+    if (id === 'pass' || id.startsWith('t:')) {
+      const tl = TOOLS.find(t => `t:${t.id}` === id);
+      const pr = tl ? tl.price : PASS_PRICE;
+      if (r.coins < pr || (tl && (r.tools[tl.id] || (tl.id !== 'mach' && !r.tools.mach))) || (!tl && passOn())) return;
+      r.coins -= pr;
+      if (tl) r.tools[tl.id] = 1; else r.free = dayKey();
+      save(); SFX.reward(); confetti(30);
+      $('#cdCards').hidden = true;
+      head($('#cdHead').innerHTML, score());
+      if (T.free) { taskBox(); renderPal(); }
+      msg(`${tl ? `${tl.e} ${tl.name} je tvůj!` : '🎮 Jízda šipkami platí do konce dneška.'}${T.free ? '' : ' Najdeš to ve 🗺️ Volné jízdě (v menu).'}`, 'good');
       return;
     }
     const x = BY_ID[id]; if (!x) return;
@@ -776,7 +848,7 @@
     SFX.reward(); confetti(20);
     const lit = !x0.r && powered(x, y);
     msg(`${x0.e} ${x0.name} stojí!${x0.r ? ` Rozsvítí okolí ${x0.r} polí.` : lit ? ' Má elektřinu, vydělá dvakrát víc. ⚡' : ' Bez elektřiny. Elektrárna poblíž by zdvojnásobila výdělek.'}
-      ${T.done ? `<div class="row-btns"><button class="btn btn-primary" type="button" data-cd="next">Další úkol ▶</button><button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button></div>` : ''}`, 'good');
+      ${T.done && !T.free ? `<div class="row-btns"><button class="btn btn-primary" type="button" data-cd="next">Další úkol ▶</button><button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button></div>` : ''}`, 'good');
   }
   function play() {
     const r = st();
@@ -786,15 +858,50 @@
     resetObjs();
     $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
     const car = carOf();
-    head(`${car ? `<img class="cd-headcar" src="${car.img}" alt=""> ` : ''}🧑‍💻 Úkol ${r.done + 1}`, score());
+    head(`${car ? `<img class="cd-headcar" src="${car.img}" alt=""> ` : ''}🧑‍💻 Úkol ${task.retry ? `${r.done} znovu ✂️` : r.done + 1}`, score());
     $('#cdTask').innerHTML = taskText();
     msg('');
     renderPal(); renderProg(); setRunning(false);
     center(true);
     startLoop();
   }
+  const passOn = () => st().free === dayKey();
+  const freeHead = () => T.veh === 'mach' ? '🚜 Stavění' : '🗺️ Volná jízda';
+  function playFree(veh) {
+    const r = st();
+    if (veh === 'mach' && !r.tools.mach) veh = 'car';
+    const p = veh === 'mach' ? r.mpos : r.pos;
+    const task = { type: 'free', sx: p.x, sy: p.y, sd: p.d, tx: -9, ty: -9, dest: 0, ref: 0, fuel: 0, lvl: Math.min(9, lvlOf(r.done)),
+      coins: [], tolls: [], boxes: [], spots: [] };
+    T = { task, free: true, veh, prog: [], hist: [], slot: '', at: null, pick: '', pend: null, gapBad: 0, mk: null, place: null, fxDel: '',
+      run: null, tries: 0, carry: r.carry, edited: false, car: null, coins: [], boxes: [], trees: null };
+    resetObjs();
+    reveal(p.x, p.y, 2);
+    $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
+    head(freeHead(), score());
+    taskBox();
+    msg('');
+    renderPal(); renderProg(); setRunning(false);
+    center(false);
+    startLoop();
+  }
+  /** Horní panel volné jízdy: přepínání auto / stroj, šipky (s průkazem na dnešek). */
+  function taskBox() {
+    const r = st(), car = T.veh !== 'mach';
+    const arrows = car && passOn() ? `<div class="cd-arrows"><button type="button" class="cd-card" data-cd-arrow="L">↰</button>
+        <button type="button" class="cd-card" data-cd-arrow="F">⬆️</button><button type="button" class="cd-card" data-cd-arrow="R">↱</button>
+        <span>Jízda šipkami platí celý dnešek (i šipky na klávesnici).</span></div>` : '';
+    $('#cdTask').innerHTML = `<div class="row-btns cd-veh">
+        <button type="button" class="btn small${car ? ' btn-primary' : ''}" data-cd="veh-car">🚗 Auto</button>
+        ${r.tools.mach ? `<button type="button" class="btn small${car ? '' : ' btn-primary'}" data-cd="veh-mach">🚜 Stavební stroj</button>` : ''}
+        <button type="button" class="btn small" data-cd="menu">↩ Úkoly</button></div>
+      <p>${car ? '🗺️ Jezdi městem, kam chceš. Program pojede z místa, kde auto stojí.' : `🚜 Stroj jezdí i po trávě. ${T.carry ? `Veze ${bInfo(T.carry).e}.` : ''}
+        ${r.tools.demo || r.tools.crane ? '' : 'Bourání a jeřáb koupíš ve 🏗️ Stavebninách.'}`}
+        ${!car || passOn() ? '' : ` Jízdu šipkami na celý dnešek koupíš ve 🏗️ Stavebninách za ${PASS_PRICE} 🪙.`}</p>${arrows}`;
+  }
   function resetObjs() {
     const t = T.task;
+    if (T.free && T.car) return;
     T.car = { x: t.sx, y: t.sy, d: t.sd, ang: t.sd };
     T.coins = t.coins.map(p => ({ p, v: p[2], got: false }));
     T.boxes = t.boxes.map(p => ({ p, done: false }));
@@ -811,7 +918,9 @@
     else if (t.type === 'tree') s = `🌳 Dojeď ${to} ${e}. Na místech ❔ může spadnout strom, ale nevíš kde. Program musí dojet, ať spadne kdekoli nebo nikde.
       Benzín vystačí jen na <b>${t.fuel} polí</b>, objíždět pořád nejde.`;
     else s = `🎯 Dojeď ${to} ${e}.${t.coins.length ? ' Cestou můžeš sebrat mince 🪙.' : ''}${t.tolls.length ? ' Na cestě je mýto 🚧.' : ''}`;
-    return `${t.news && NEWS[t.type] ? `<p class="msg good">${NEWS[t.type]}</p>` : ''}<p>${s}</p>`;
+    if (t.retry) s = `✂️ <b>Stejný úkol znovu</b>: zkus ho kratším programem. Nejkratší má <b>${bloku(t.ref)}</b>, za něj dostaneš +${COIN.short} 🪙.
+      Tvůj minulý program je dole, uprav ho. ${s} <button type="button" class="btn small" data-cd="skip">Přeskočit</button>`;
+    return `${t.tow ? '<p class="msg">🚚 Auto bylo odříznuté od silnic, odtahovka ho vrátila na start.</p>' : ''}${t.news && NEWS[t.type] ? `<p class="msg good">${NEWS[t.type]}</p>` : ''}<p>${s}</p>`;
   }
   const msg = (t, cls = '') => { const m = $('#cdMsg'); m.className = `msg ${cls}`; m.innerHTML = t; };
 
@@ -843,20 +952,63 @@
     const c = T.car;
     for (let i = 0; i < n; i++) {
       const nx = c.x + DX[c.d], ny = c.y + DY[c.d];
-      if (!road(nx, ny) || treeAt(nx, ny)) {
+      if (!canGo(nx, ny)) {
         await anim(T.run.ms * 0.6, k => { const b = Math.sin(k * Math.PI) * 0.25; c.x = Math.round(c.x) + DX[c.d] * b; c.y = Math.round(c.y) + DY[c.d] * b; });
         c.x = Math.round(c.x); c.y = Math.round(c.y);
-        throw new Stop(treeAt(nx, ny) ? 'tree' : 'crash');
+        throw new Stop(treeAt(nx, ny) ? 'tree' : T.veh === 'mach' ? (builtMap().has(nx * 2048 + ny) ? 'mbuilt' : 'medge') : 'crash');
       }
       if (T.task.fuel && T.moved >= T.task.fuel) throw new Stop('fuel');
       const ox = c.x, oy = c.y;
       await anim(T.run.ms, k => { c.x = ox + DX[c.d] * k; c.y = oy + DY[c.d] * k; follow(); });
       c.x = nx; c.y = ny; T.moved++;
+      if (T.free) { reveal(nx, ny, 1); if (T.lay) layRoad(nx, ny); }
       if (++T.run.steps > 400) throw new Stop('long');
       const coin = T.coins.find(o => !o.got && o.p[0] === nx && o.p[1] === ny);
       if (coin) { coin.got = true; SFX.tap(); }
       if (T.task.tolls.some(p => p[0] === nx && p[1] === ny) && !T.run.quiet) await toll();
     }
+  }
+  /** Kam vozidlo smí: auto jen po silnici, stroj kamkoli kromě vody a staveb. */
+  function canGo(x, y) {
+    if (T.veh !== 'mach') return road(x, y) && !treeAt(x, y);
+    if (x < 0 || y < 0 || x >= WN || y >= WN) return false;
+    return road(x, y) || (!water(x, y) && !builtMap().has(x * 2048 + y));
+  }
+  function layRoad(x, y) {
+    const r = S.code, k = x * 2048 + y;
+    if (road(x, y)) return;
+    if (builtMap().has(k)) throw new Stop('mbuilt');
+    if (r.coins < 1) throw new Stop('poor');
+    r.coins -= 1; r.ed[k] = 'r'; T.edited = true;
+  }
+  /** Bloky stavebního stroje; pracují s políčkem před strojem (pokládání s tím, po kterém jede). */
+  async function tool(t) {
+    if (!T.free || T.veh !== 'mach') throw new Stop('mach');
+    const r = S.code, c = T.car, fx = c.x + DX[c.d], fy = c.y + DY[c.d], k = fx * 2048 + fy, bm = builtMap();
+    const inW = fx >= 0 && fy >= 0 && fx < WN && fy < WN;
+    if (t === 'S') { T.lay = true; layRoad(c.x, c.y); }
+    else if (t === 'X') T.lay = false;
+    else if (t === 'Z') {
+      if (!inW) throw new Stop('medge');
+      if (fx === r.pos.x && fy === r.pos.y) throw new Stop('mcar');
+      if (bm.has(k)) r.built = r.built.filter(b => b[0] !== fx || b[1] !== fy);
+      else if (road(fx, fy) || objAt(fx, fy)) r.ed[k] = 'g';
+      else throw new Stop('mnothing');
+      T.edited = true; if (!T.run.quiet) SFX.wrong();
+    } else if (t === 'U') {
+      if (T.carry) throw new Stop('mfull');
+      if (!inW) throw new Stop('medge');
+      if (bm.has(k)) { T.carry = bm.get(k); r.built = r.built.filter(b => b[0] !== fx || b[1] !== fy); }
+      else if (!road(fx, fy) && objAt(fx, fy)) { T.carry = `o:${objAt(fx, fy)}`; r.ed[k] = 'g'; }
+      else throw new Stop('mnothing');
+      r.carry = T.carry; T.edited = true; if (!T.run.quiet) SFX.tap();
+    } else if (t === 'K') {
+      if (!T.carry) throw new Stop('mempty');
+      if (!inW || road(fx, fy) || water(fx, fy) || bm.has(k)) throw new Stop('mbusy');
+      if (!isSeen(fx, fy)) reveal(fx, fy, 0);
+      r.built.push([fx, fy, T.carry]); T.carry = null; r.carry = null; T.edited = true; if (!T.run.quiet) SFX.ok();
+    }
+    await sleep(T.run.ms * 0.5);
   }
   async function turn(dir) {
     const c = T.car, a0 = c.ang;
@@ -870,6 +1022,7 @@
       if (!inner) light(p);
       if (b.t === 'F') await move(1);
       else if (b.t === 'J') await move(b.n);
+      else if (BLK[b.t] && BLK[b.t].tool) await tool(b.t);
       else if (b.t === 'L') await turn(-1);
       else if (b.t === 'R') await turn(1);
       else if (b.t === 'D') {
@@ -913,9 +1066,38 @@
     const ok = await ask(`🚧 Mýto! Závora se zvedne, až spočítáš: <b>${opTxt(t)} = ?</b>`, t.result, t.op === '×' ? t.a : 0);
     if (!ok) T.mistakes++;
   }
+  const FREE_WHY = { crash: '💥 Tam už silnice nevede.', tree: '🌳 Strom.', long: '🔁 Program běží moc dlouho.', err: 'Něco se pokazilo.',
+    medge: '🚜 Dál stroj nemůže (voda nebo kraj světa).', mbuilt: '🚜 V cestě stojí stavba. Zbourej ji nebo ji objeď.',
+    poor: '🪙 Došly mince na silnici (1 🪙 za políčko).', mach: 'Tenhle blok umí jen 🚜 stavební stroj.', mcar: '🚗 Tam parkuje auto, to bourat nejde.',
+    mnothing: '💨 Před strojem nic není.', mfull: '🪝 Stroj už něco veze. Nejdřív to 📍 polož.', mempty: '📍 Stroj nic neveze. Nejdřív 🪝 zvedni stavbu.',
+    mbusy: '📍 Tam položit nejde (silnice, voda nebo tam už stojí stavba).' };
+  async function runFree(prog, quick) {
+    const r = st();
+    T.run = { stop: false, steps: 0, ms: quick ? 150 : 260, quiet: !!quick };
+    T.moved = 0; T.lay = false;
+    if (!quick) { setRunning(true); msg(T.veh === 'mach' ? '🚜 Stroj jede…' : '🚗 Jedeme…'); }
+    let fail = null;
+    try { await exec(prog, '', !!quick); } catch (e) { fail = e instanceof Stop ? e.why : 'err'; if (!(e instanceof Stop)) console.error(e); }
+    light('');
+    T.run = null; T.lay = false;
+    const c = T.car; c.x = Math.round(c.x); c.y = Math.round(c.y); c.ang = c.d;
+    const p = { x: c.x, y: c.y, d: c.d };
+    if (T.veh === 'mach') r.mpos = p; else r.pos = p;
+    T.task.sx = p.x; T.task.sy = p.y; T.task.sd = p.d;
+    if (T.edited) { r.task = null; T.edited = false; }
+    reveal(p.x, p.y, 1);
+    save();
+    head(freeHead(), score());
+    if (quick) { if (fail && fail !== 'stop') { SFX.wrong(); msg(FREE_WHY[fail] || '', 'bad'); } else msg(''); return; }
+    setRunning(false);
+    if (fail && fail !== 'stop') { SFX.fail(); msg(`${FREE_WHY[fail] || ''} ${T.veh === 'mach' ? 'Stroj zůstal, kde dojel' : 'Auto zůstalo, kde dojelo'}.`, 'bad'); }
+    else msg(fail === 'stop' ? '⏹ Zastaveno.' : `✓ Hotovo. ${T.veh === 'mach' ? 'Stroj' : 'Auto'} stojí tady, další program pojede odsud.`, fail ? '' : 'good');
+    taskBox();
+  }
   async function run() {
     if (!T || T.run || T.done) return;
     if (!T.prog.length) { msg('Nejdřív poskládej program z bloků dole. ⬇️', 'bad'); return; }
+    if (T.free) { await runFree(T.prog); return; }
     $('#cdCards').hidden = true;
     const t = T.task;
     const scen = t.type === 'tree' ? shuffle([[0], [1]]).concat([[]]) : [null];
@@ -968,6 +1150,20 @@
     T.run = null; T.done = true;
     setRunning(false);
     const n = count(T.prog), short = n <= t.ref, clean = T.tries === 1 && !T.mistakes && !T.gapBad;
+    if (t.retry) {   // opakovaný úkol: jde už jen o kratší program
+      r.pos = { x: T.car.x, y: T.car.y, d: T.car.d }; r.task = null;
+      if (short) r.coins += COIN.short;
+      save();
+      head(`🧑‍💻 Úkol ${r.done}`, score());
+      if (short) { SFX.reward(); confetti(50); } else SFX.fail();
+      T.again = short ? null : { task: { ...t }, prog: JSON.stringify(T.prog) };
+      msg(short ? `<b>✂️ Zkrátil jsi to na ${bloku(n)}!</b> <b class="cd-earn">+${COIN.short} 🪙</b>`
+        : `Dojel jsi, ale program má pořád ${bloku(n)}. Nejkratší má ${t.ref}.${r.fx.length ? ' Pomůže vlastní blok?' : ''}`, short ? 'good' : '');
+      $('#cdMsg').insertAdjacentHTML('beforeend', `<div class="row-btns">${short ? '' : '<button class="btn btn-primary" type="button" data-cd="again">✂️ Zkusit znovu</button>'}
+        <button class="btn${short ? ' btn-primary' : ''}" type="button" data-cd="next">Další úkol ▶</button>
+        <button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button></div>`);
+      return;
+    }
     const stars = 1 + (short ? 1 : 0) + (clean ? 1 : 0);
     const usedFx = JSON.stringify(T.prog).includes('"t":"C"'), inc = income();
     const lines = [[`🏁 Dojel jsi`, COIN.task]];
@@ -980,6 +1176,7 @@
     r.coins += earn;
     const gift = short && clean && Math.random() < 0.3 && window.codeGift ? window.codeGift() : null;
     r.stars += stars; r.done++;
+    T.again = short ? null : { task: { ...t, retry: 1, coins: [], news: 0, tow: 0 }, prog: JSON.stringify(T.prog) };
     r.pos = { x: T.car.x, y: T.car.y, d: T.car.d };
     reveal(T.car.x, T.car.y, 2);
     r.task = null;
@@ -994,7 +1191,8 @@
       ${clean ? '' : `<span class="cd-tip">${T.tries > 1 ? `Povedlo se na ${T.tries}. pokus.` : 'Byla tam chybička v počítání.'} Napoprvé bez chyby dá +${COIN.clean} 🪙.</span>`}
       ${gift ? `<p class="cd-gift">🎁 Za perfektní úkol dárek: <b>${gift}</b></p>` : ''}
       ${next ? '<br>🆕 Příště tě čeká nový blok!' : ''}
-      <div class="row-btns"><button class="btn btn-primary" type="button" data-cd="next">Další úkol ▶</button>
+      <div class="row-btns">${short ? '' : `<button class="btn" type="button" data-cd="again">✂️ Zkusit kratší (+${COIN.short} 🪙)</button>`}
+        <button class="btn btn-primary" type="button" data-cd="next">Další úkol ▶</button>
         <button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button>
         <button class="btn" type="button" data-cd="menu">Menu</button></div>`, 'good');
   }
@@ -1022,6 +1220,10 @@
       const k = a.dataset.cd;
       if (k === 'play' || k === 'next') play();
       else if (k === 'shop') shop();
+      else if (k === 'again') { if (T && T.again) { const a = T.again, r = st(); r.task = a.task; r.pos = { x: a.task.sx, y: a.task.sy, d: a.task.sd }; save(); play(); T.prog = JSON.parse(a.prog); renderProg(); } }
+      else if (k === 'skip') { const r = st(); r.task = null; save(); play(); }
+      else if (k === 'free') { stopRun(); playFree('car'); }
+      else if (k === 'veh-car' || k === 'veh-mach') { if (T && T.free && !T.run) playFree(k.slice(4)); }
       else if (k === 'mk') { if (T && !T.run && !T.done) mkStart(); }
       else if (k === 'placex') { if (T && T.place) { st().coins += T.place.pr; T.place = null; save(); head($('#cdHead').innerHTML, score()); msg('Stavba zrušená, mince jsou zpátky.'); } }
       else if (k === 'menu') { stopRun(); menu(); }
@@ -1036,6 +1238,8 @@
     const cp = e.target.closest('[data-cd-car]');
     if (cp) { st().car = cp.dataset.cdCar; save(); menu(); return; }
     if (!T) return;
+    const ar = e.target.closest('[data-cd-arrow]');
+    if (ar) { arrowGo(ar.dataset.cdArrow); return; }
     const an = e.target.closest('[data-cd-ans]');
     if (an && T.answer) { T.answer(+an.dataset.cdAns); return; }
     if (e.target.closest('#cdRun')) { if (T.run) stopRun(); else run(); return; }
@@ -1077,6 +1281,16 @@
     const sl = e.target.closest('[data-cd-slot]');
     if (sl) { T.slot = sl.dataset.cdSlot; T.at = null; T.pick = ''; renderProg(); return; }
     if (e.target.closest('#cdProg')) { T.slot = ''; T.at = null; T.pick = ''; renderProg(); }
+  });
+  /** Jízda šipkami (s průkazem na dnešek): jeden krok bez programu. */
+  function arrowGo(t) {
+    if (!T || !T.free || T.veh === 'mach' || T.run || !passOn() || !['F', 'L', 'R'].includes(t)) return;
+    runFree([{ t }], true);
+  }
+  document.addEventListener('keydown', e => {
+    if ($('#code').hidden || !T || !T.free || T.veh === 'mach' || !passOn()) return;
+    const t = { ArrowUp: 'F', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];
+    if (t && !e.target.closest('input, textarea')) { e.preventDefault(); arrowGo(t); }
   });
   // posouvání mapy prstem / myší
   let drag = null;
