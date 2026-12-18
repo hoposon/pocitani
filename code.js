@@ -790,7 +790,17 @@
         <b>🏗️ Stavebniny</b><span class="cd-shop-coins">${r.coins} 🪙</span></div>
       <div class="cd-shop">${note ? `<p class="msg good">${note}</p>` : ''}${inc.n ? `<p class="note">Tvoje stavby ti dávají +${inc.n} 🪙 za každý úkol.</p>` : ''}
       <h4>🧩 Vlastní bloky</h4>
-      <p class="note">Z několika bloků uděláš jeden svůj. V programu se pak počítá jako 1 blok a dá se použít kolikrát chceš.</p>
+      <p class="note">Z několika bloků uděláš jeden svůj. V programu se pak počítá jako 1 blok a dá se použít kolikrát chceš.
+        Hodí se na to, co děláš pořád dokola.</p>
+      <details class="cd-fxhelp"${r.slots && !r.fx.length ? ' open' : ''}><summary>💡 Jak na to a příklady</summary>
+        <ol><li>Poskládej bloky do programu jako obvykle.</li>
+          <li>Klepni u bloků na <b>🧩 Udělej blok</b>.</li>
+          <li>Klepni na <b>první</b> a pak na <b>poslední</b> blok, který do něj patří.</li>
+          <li>Vyber obrázek. Nový blok najdeš mezi ostatními bloky.</li></ol>
+        <div class="cd-fxex"><span>↱ ↱</span><b>→ 🔄</b><small>Otoč se. Auto stojí často obráceně, tohle ušetří blok pokaždé.</small></div>
+        <div class="cd-fxex"><span>↰ ⏩ Jeď 2 ↱</span><b>→ 🦘</b><small>Uhni o ulici vlevo a jeď dál stejným směrem.</small></div>
+        <div class="cd-fxex"><span>↱ ⏩ Jeď 2 ↰</span><b>→ 🐸</b><small>To samé doprava.</small></div>
+        <p class="note">Vlastní blok jde dát i do 🔁 Opakuj. Když ho už nepotřebuješ, smažeš ho tady 🗑️ a místo na nový ti zůstane.</p></details>
       <div class="cd-shop-grid">${slot ? `<button type="button" class="cd-item${r.coins >= slot ? '' : ' poor'}" data-cd-buy="slot"${r.coins >= slot ? '' : ' disabled'}>
           <span class="cd-item-e">🧩</span><b>${r.slots ? 'Další vlastní blok' : 'Vlastní blok'}</b><small>máš ${r.slots} z ${SLOT_PRICE.length}</small><span class="cd-price">${slot} 🪙</span></button>` : ''}
         ${r.fx.map(f => `<div class="cd-item own"><span class="cd-item-e">${f.ico}</span><small>${esc(fxText(f.p))}</small>
