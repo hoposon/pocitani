@@ -44,10 +44,14 @@
   const st = () => {
     const r = S.rocket = S.rocket || {};
     r.kind = KINDS[r.kind] ? r.kind : 'desitka';
-    r.dust = Math.max(0, r.dust || 0);
-    r.up = { tank: 1, motor: 1, cargo: 1, ...(r.up || {}) };
-    r.visited = r.visited || {};
-    r.best = r.best || {};
+    // stav přichází i ze serveru (synchronizace): vždy jen celá čísla v rozsahu, nikdy text do HTML
+    const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || lo));
+    r.dust = int(r.dust, 0, 1e7);
+    const u = r.up || {};
+    r.up = Object.fromEntries(Object.keys(UP).map(k => [k, int(u[k], 1, UP[k].levels.length)]));
+    const vis = r.visited || {};
+    r.visited = Object.fromEntries(DESTS.filter(d => vis[d.id]).map(d => [d.id, int(vis[d.id], 0, 1e6)]));
+    r.best = r.best && typeof r.best === 'object' ? r.best : {};
     return r;
   };
   const dilku = n => `${n} ${n === 1 ? 'dílek' : n >= 2 && n <= 4 ? 'dílky' : 'dílků'}`;
@@ -404,7 +408,9 @@
   window.rocketMenu = () => {
     const el = $('#rktBest'); if (!el) return;
     const r = S.rocket;
-    el.textContent = r && (r.dust || Object.keys(r.visited || {}).length) ? `✨ ${r.dust || 0} · 🪐 ${Object.keys(r.visited || {}).length} z ${DESTS.length}` : '';
+    if (!r) { el.textContent = ''; return; }
+    const x = st();
+    el.textContent = x.dust || Object.keys(x.visited).length ? `✨ ${x.dust} · 🪐 ${Object.keys(x.visited).length} z ${DESTS.length}` : '';
   };
   window.openRocket = openRocket;
 
