@@ -28,7 +28,7 @@ trap stop INT TERM EXIT
 
 (cd api && WRANGLER_SEND_METRICS=false exec npx wrangler dev --local --port 8787 --ip 127.0.0.1 --log-level warn) &
 pids+=($!)
-python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+python3 -m http.server 8765 >/dev/null 2>&1 &
 pids+=($!)
 
 for _ in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8787/api && break; sleep 1; done
