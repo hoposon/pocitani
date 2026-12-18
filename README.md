@@ -85,7 +85,12 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     a stromy přijíždějí z dálky a zvětšují se. Trať má zatáčky (rovinky, oblouky, esíčka): v dálce se silnice
     stáčí, kopce na obzoru ujíždějí bokem a auto se do zatáčky nakloní; značka u krajnice upozorní předem.
     Časování (driveSec, rozestupy kamenů, rekordy) je stejné jako dřív, na ovládání se nic nemění.
-    12 příkladů, rekord = čas v cíli; soupeř je „duch“ vlastní nejlepší jízdy na liště vpravo.
+    **Benzínka**: v půlce jízdy auto zastaví u pumpy a přijde slovní úloha s tankováním (sčítání litrů,
+    u násobilky litry × cena); při otázce čas stojí, správně = plná nádrž a nitro. **Mýto**: jednou za jízdu
+    stojí přes silnici brána se třemi okénky a částkami (3 + 5 + 4 Kč, u násobilky 4 kola × 5 Kč); správné
+    okénko = závora se zvedne a nitro, špatné = závora a zpomalení. Benzínka a mýto se do hvězd nepočítají.
+    8 příkladů, rekord = čas v cíli (nové rekordy „v5“, starší z 12 příkladů se neukazují); soupeř je „duch“
+    vlastní nejlepší jízdy na liště vpravo.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se
     spočítá součin (malá násobilka), pak součet a vrácení.
     V nastavení dítěte (*Hry s čísly: Obchod*) jde zapnout / vypnout:
