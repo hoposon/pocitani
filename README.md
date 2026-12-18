@@ -95,9 +95,12 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     Sčítání a odčítání, Násobilka). Vybrat cíl (Měsíc, Mars, Jupiter, Saturn, Neptun), klepáním postavit raketu
     z motoru, nádrže a kabiny (kolik váží raketa?), naložit náklad (raketa + náklad, u násobilky n beden po w t),
     natankovat tlačítky +1 / +5 / +10 podle pravidla na obrazovce (vzdálenost + váha, u násobilky dílky × spotřeba).
-    Málo paliva = raketa v půlce cesty otočí a tankuje se znovu, přesně na litr = bonus. Pak odpočet a let:
-    řady tří asteroidů s výsledky příkladu, prolétnout správným (✨ krystal). Po přistání ✨ hvězdný prach podle
-    cíle a podílu správných. V Hangáru se za prach kupuje větší nádrž (další planety), silnější motor (rychlejší
+    Málo paliva = raketa v půlce cesty otočí a tankuje se znovu, přesně na litr = bonus. Pak odpočet 5–1 a start
+    (asi 5 s: kouř, třesení, raketa stoupá a kamera ji sleduje z oblohy do vesmíru, hlasitý řev motoru).
+    Let je pohled zezadu za raketou v perspektivě (canvas jako v Jízdě): hvězdy letí proti raketě, tři dráhy
+    se sbíhají k cílové planetě, která roste. Řady tří asteroidů s výsledky příkladu, prolétnout správným
+    (✨ krystal). Mezi příklady letí překážky (kometa, družice, balvan, UFO), vždy i v dráze rakety: uhnout,
+    každé vyhnutí = +1 ✨. Po přistání ✨ hvězdný prach podle cíle a podílu správných. V Hangáru se za prach kupuje větší nádrž (další planety), silnější motor (rychlejší
     let, víc prachu) a větší kabina (víc nákladu). Stav v `S.rocket`, díly se při slučování berou jako maximum.
     Zvuky jsou vyrobené přímo v prohlížeči (Web Audio, bez souborů) a vypínají se se všemi zvuky v nastavení:
     cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu a zážeh, hukot motoru za letu (lepší motor

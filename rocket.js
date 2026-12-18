@@ -7,8 +7,13 @@
    4. Palivo: tankuje tlačítky +1 / +5 / +10. Pravidlo je na obrazovce: vzdálenost + váha
       (u násobilky dílky cesty × spotřeba na dílek). Málo paliva = raketa v půlce cesty otočí
       a tankuje se znovu; víc je v pořádku, přesně = bonus.
-   5. Odpočet a let: proti raketě letí řady tří asteroidů s výsledky příkladu, prolétnout tím správným
-      (✨ krystal), špatný = náraz. Čas na přečtení je driveSec, silnější motor ho o kousek zkrátí.
+   5. Odpočet 5–1 a start: zážeh, kouř, raketa se třese a pak zrychluje vzhůru, kamera ji sleduje
+      a obloha přejde do vesmíru (asi 5 s, hlasitý řev motoru).
+      Let: pohled zezadu za raketou s perspektivou (canvas): hvězdy letí proti raketě, tři dráhy
+      se sbíhají k cílové planetě, která se během letu zvětšuje. Proti raketě letí řady tří asteroidů
+      s výsledky příkladu, prolétnout tím správným (✨ krystal), špatný = náraz. Mezi příklady letí
+      překážky (kometa, stará družice, balvan) v jedné nebo dvou drahách, vždy i v té, kde raketa
+      zrovna je: uhnout. Čas na přečtení je driveSec, silnější motor ho o kousek zkrátí.
    6. Přistání a odměna ✨ hvězdný prach: podle cíle a podílu správných, + náklad, + motor.
    Zvuky: vyrobené přímo v prohlížeči (Web Audio, bez souborů), vypínají se s ostatními zvuky
    v nastavení. Cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu, hukot motoru
@@ -42,7 +47,6 @@
   const CARGO = [['🧑‍🚀', 'astronaut'], ['🚙', 'vozítko'], ['🛰️', 'družice'], ['🔭', 'dalekohled'], ['📦', 'zásoby'], ['🌱', 'sazenice'], ['🤖', 'robot']];
   const BOXES = [['📦', 'bedny', 'beden'], ['🛢️', 'sudy', 'sudů'], ['🧪', 'kontejnery', 'kontejnerů']];   // 2–4 / 5+
   const SPEED = [8, 12, 18, 25];          // km/s podle motoru (jen na ukázku)
-  const SHIP_LINE = 0.78;                 // horní hrana rakety (podíl výšky vesmíru)
   let M = null, F = null;
 
   /* ---------- zvuky (syntetizované, bez souborů; vypínají se s ostatními zvuky v nastavení) ---------- */
@@ -92,6 +96,26 @@
       drain() { tone(520, 110, 0.6, 'sine', 0.14); hiss(900, 1, 0.6, 0.12, 0, 'lowpass', 180); },
       beep(hi) { tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.45 : 0.14, 'square', 0.07); },
       ignite() { hiss(250, 0.7, 1.6, 0.5, 0, 'lowpass', 1400); tone(60, 110, 1.4, 'sawtooth', 0.08); },
+      /** Start: hlasitý řev motoru na dur s (zesílí, drží, na konci přejde do hukotu za letu). */
+      roar(dur) {
+        const a = ac(); if (!a) return;
+        const t = a.currentTime;
+        const mk = (type, freq, q, peak, f2) => {
+          const src = noise(a), f = a.createBiquadFilter(), g = a.createGain();
+          src.loop = true; f.type = type; f.Q.value = q;
+          f.frequency.setValueAtTime(freq, t); if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 1.1);
+          g.gain.setValueAtTime(peak, t + dur - 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          src.connect(f).connect(g).connect(a.destination); src.start(t); src.stop(t + dur + 0.05);
+        };
+        mk('lowpass', 180, 0.8, 0.9, 700);        // dunění
+        mk('bandpass', 900, 0.6, 0.25, 2200);     // syčení plamene
+        mk('highpass', 3500, 0.5, 0.06);          // praskání
+        const o = a.createOscillator(), og = a.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(32, t); o.frequency.exponentialRampToValueAtTime(70, t + dur);
+        og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.18, t + 1); og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(og).connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
+      },
       crystal() { [1568, 2093, 2637].forEach((f, i) => tone(f, f, 0.35, 'sine', 0.13, i * 0.06)); tone(3136, 3136, 0.5, 'triangle', 0.04, 0.14); },
       crash() { hiss(320, 0.8, 0.5, 0.7, 0, 'lowpass', 70); tone(95, 38, 0.4, 'sine', 0.45); },
       whoosh() { hiss(500, 2, 0.45, 0.14, 0, 'bandpass', 2600); },
@@ -370,18 +394,68 @@
     countdown();
   }
 
-  /* ---------- 5. odpočet a let ---------- */
+  /* ---------- 5. odpočet, start a let ---------- */
+  const LAUNCH_SEC = 5.2;
+  let L = null;                            // běžící start
   function countdown() {
     head(`🚀 Start ${M.d.to}`, scoreTxt());
-    box(`<div class="rkt-stage">${rocketPic(3)}<div class="rkt-count" id="rktCount">3</div></div>`);
-    let n = 3;
+    box(`<div class="rkt-launch" id="rktLaunch">
+        <div class="rkt-world" id="rktWorld"><div class="rkt-sky"></div>
+          <span class="rkt-cloud" style="left:8%;bottom:120%">☁️</span><span class="rkt-cloud" style="left:62%;bottom:180%">☁️</span>
+          <span class="rkt-cloud" style="left:30%;bottom:260%">☁️</span><span class="rkt-cloud" style="left:75%;bottom:330%">☁️</span>
+          <div class="rkt-ground"></div><div class="rkt-tower"></div></div>
+        <div class="rkt-lift" id="rktLift">${rocketPic(3)}<div class="rkt-plume" id="rktPlume"></div></div>
+        <div class="rkt-smoke" id="rktSmoke"></div>
+        <div class="rkt-count" id="rktCount">5</div></div>`);
+    let n = 5;
     const tick = () => {
       if (!M || $('#rocket').hidden) return;
       if (--n > 0) { $('#rktCount').textContent = n; SND.beep(false); setTimeout(tick, 700); return; }
-      $('#rktCount').textContent = 'START! 🔥'; SND.beep(true); SND.ignite();
-      setTimeout(fly, 600);
+      $('#rktCount').textContent = 'START! 🔥'; SND.beep(true);
+      launch3();
     };
     SND.beep(false); setTimeout(tick, 700);
+  }
+  /** Zážeh a stoupání: raketa se třese, pak zrychluje nahoru; když je v půlce, jede za ní kamera. */
+  function launch3() {
+    SND.roar(LAUNCH_SEC + 0.6);
+    const smoke = $('#rktSmoke');
+    smoke.innerHTML = Array.from({ length: 14 }, (_, i) =>
+      `<i style="left:${(50 + (Math.random() - 0.5) * 70).toFixed(0)}%;animation-delay:${(i * 0.09).toFixed(2)}s;--dx:${((Math.random() - 0.5) * 160).toFixed(0)}px"></i>`).join('');
+    L = { t: 0, last: 0 };
+    const step = ts => {
+      if (!L || !M || $('#rocket').hidden) { L = null; return; }
+      const dt = L.last ? Math.min(0.1, (ts - L.last) / 1000) : 0;
+      L.last = ts; L.t += dt;
+      const box = $('#rktLaunch'); if (!box) { L = null; return; }
+      const H = box.clientHeight, t = L.t, IGN = 1.3;
+      const s = t < IGN ? 0 : 60 * Math.pow(t - IGN, 2.4);          // uletěná výška v px, zrychluje
+      const follow = H * 0.32, rise = Math.min(s, follow), cam = Math.max(0, s - follow);
+      const shake = t < IGN + 1 ? (Math.random() - 0.5) * (t < IGN ? 3 + t * 3 : 6) : (Math.random() - 0.5) * 2;
+      $('#rktLift').style.transform = `translate(calc(-50% + ${shake.toFixed(1)}px), ${(-rise).toFixed(1)}px)`;
+      $('#rktPlume').style.transform = `scaleY(${(t < 0.25 ? t * 2 : Math.min(2.6, 0.6 + t * 0.6)).toFixed(2)})`;
+      $('#rktWorld').style.transform = `translateY(${cam.toFixed(1)}px)`;
+      $('#rktSmoke').style.transform = `translateY(${cam.toFixed(1)}px)`;
+      box.style.setProperty('--space', Math.min(1, cam / (H * 2.2)).toFixed(3));
+      if (t > 0.6) $('#rktCount').style.opacity = Math.max(0, 1 - (t - 0.6) * 1.5).toFixed(2);
+      if (t >= LAUNCH_SEC) { L = null; fly(); return; }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* --- let v perspektivě: z = vzdálenost před raketou (0 = raketa), Z0 = kde se objeví --- */
+  const Z0 = 10, ZC = 1.15, LANE_W = 0.27;          // šířka dráhy u rakety (podíl šířky)
+  const OBST = ['☄️', '🛰️', '🪨', '🛸'];
+  function view() {
+    const sp = $('#rktSpace'), W = sp.clientWidth, H = sp.clientHeight;
+    return { W, H, hY: H * 0.28, yc: H * 0.84, lw: W * LANE_W };
+  }
+  const pOf = z => ZC / (z + ZC);
+  /** Věc ve vzdálenosti z v dráze lane: kotva dole uprostřed, zmenšená perspektivou (čísla o něco větší). */
+  function place(v, z, lane, k = 1) {
+    const p = pOf(z), x = v.W / 2 + (lane - 1) * v.lw * p, y = v.hY + (v.yc - v.hY) * p;
+    return `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;transform:translate(-50%,-100%) scale(${(Math.pow(p, 0.75) * k).toFixed(3)});z-index:${Math.round(500 - z * 40)}`;
   }
 
   function fly() {
@@ -389,61 +463,137 @@
     const lv = st().up.motor;
     $('#rktBox').hidden = true; $('#rktFly').hidden = false;
     $('#rktRocks').innerHTML = '';
-    $('#rktPlanet').hidden = true;
-    $('#rktSpace').style.setProperty('--star-speed', `${(2.6 / lv).toFixed(2)}s`);
-    F = { wave: -1, waves: M.short ? Math.max(1, Math.floor(M.d.fly / 2)) : M.d.fly, lane: 1, rocks: [], row: null, t: 0, last: 0,
-      gapUntil: 0, landing: null, raf: 0, travel: Math.max(3.5, readSec() - (lv - 1) * 0.5) };
+    $('#rktPlanet').textContent = M.d.e; $('#rktPlanet').hidden = false;
+    F = { wave: -1, waves: M.short ? Math.max(1, Math.floor(M.d.fly / 2)) : M.d.fly, lane: 1, row: null, obs: [], t: 0, last: 0,
+      nextAt: 0.8, landing: null, raf: 0, dist: 0, speed: 1 + 0.35 * (lv - 1),
+      travel: Math.max(3.5, readSec() - (lv - 1) * 0.5),
+      stars: Array.from({ length: 160 }, () => ({ x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 4, z: 0.1 + Math.random() * 3 })) };
+    M.dodged = M.dodged || 0; M.hits = M.hits || 0;
     setLane(1);
     SND.engineStart(lv);
-    flyMsg(M.short ? '' : `Leť ${M.d.to}! Prolétni asteroidem se správným výsledkem ✨`);
-    nextRow();
+    flyMsg(M.short ? '' : `Leť ${M.d.to}! Prolétni asteroidem se správným výsledkem ✨ a vyhýbej se překážkám.`);
     F.raf = requestAnimationFrame(frame);
   }
-  function stopFly() { if (F && F.raf) cancelAnimationFrame(F.raf); F = null; SND.engineStop(0.4); }
+  function stopFly() { if (F && F.raf) cancelAnimationFrame(F.raf); F = null; L = null; SND.engineStop(0.4); }
   const flyMsg = (t, cls = '') => { const m = $('#rktFlyMsg'); m.className = `msg ${cls}`; m.textContent = t; };
   function setLane(l) {
     if (!F) return;
     F.lane = Math.max(0, Math.min(2, l));
-    $('#rktShip').style.left = `${F.lane * 33.333 + 16.666}%`;
+    $('#rktShip').style.left = `${50 + (F.lane - 1) * LANE_W * 100}%`;
   }
+  /** Další řada asteroidů s výsledky; po ní přiletí překážky (ne po poslední). */
   function nextRow() {
     F.wave++;
     if (F.wave >= F.waves) { F.row = null; endFlight(); return; }
     const t = KINDS[M.kind].gen();
     const nums = shuffle([{ n: t.result, ok: true }, ...wrongs(t.result, t.op === '×' ? t.a : 0).map(n => ({ n, ok: false }))]);
-    F.row = { t, nums, y: -80, done: false, arrive: F.t + F.travel };
+    F.row = { t, nums, z: Z0, done: false, arrive: F.t + F.travel };
     $('#rktTask').innerHTML = `${opTxt(t)} = <span class="q">?</span>`;
     $('#rktChoices').innerHTML = nums.map(x => x.n).sort((a, b) => a - b).map(n => `<span class="drv-chip">${n}</span>`).join('');
     $('#rktProg').textContent = `☄️ ${F.wave + 1} / ${F.waves}`;
+  }
+  /** Překážky: vždy v dráze, kde raketa je, u dalekých cílů někdy ještě v jedné (nikdy ve všech třech). */
+  function spawnObstacles() {
+    const lanes = [F.lane];
+    if (M.di >= 2 || Math.random() < 0.3) lanes.push(pick([0, 1, 2].filter(l => l !== F.lane)));
+    lanes.forEach(l => F.obs.push({ lane: l, z: Z0, e: pick(OBST), done: false, spin: Math.random() * 360 }));
   }
   function frame(ts) {
     if (!F || $('#rocket').hidden) { stopFly(); return; }
     const dt = F.last ? Math.min(0.1, (ts - F.last) / 1000) : 0;
     F.last = ts; F.t += dt;
-    const sp = $('#rktSpace'), H = sp.clientHeight, line = H * SHIP_LINE;
-    const rw = F.row;
-    if (rw && !rw.done) {
-      rw.y = line - 70 - (line + 10) * Math.max(0, rw.arrive - F.t) / F.travel;     // dorazí přesně po travel s
-      if (rw.y + 70 >= line) { rw.done = true; hit(rw); }
-    } else if (rw && rw.done) {
-      rw.y += (line + 10) / F.travel * dt * 2;
-      if (rw.y > H + 40 && F.t >= F.gapUntil) { nextRow(); if (!F) return; }
+    const vz = Z0 / F.travel;                         // rychlost přibližování (z za s)
+    F.dist += vz * dt;
+    // plán: řada → po ní překážky → za půl cesty další řada
+    if (!F.row && F.landing === null && F.t >= F.nextAt) {
+      nextRow(); if (!F) return;
     }
+    const rw = F.row;
+    if (rw) {
+      rw.z = rw.done ? rw.z - vz * dt : Z0 * Math.max(0, rw.arrive - F.t) / F.travel;
+      if (!rw.done && rw.z <= 0) {
+        rw.done = true; hit(rw);
+        if (F.wave + 1 < F.waves) { spawnObstacles(); F.nextAt = F.t + F.travel * 0.55; } else F.nextAt = F.t + 1;
+      }
+      if (rw.done && rw.z < -ZC * 0.7) F.row = null;
+    }
+    for (const o of F.obs) {
+      o.z -= vz * dt; o.spin += dt * 90;
+      if (!o.done && o.z <= 0) {
+        o.done = true;
+        if (o.lane === F.lane) {
+          o.gone = true; M.hits++;
+          SND.crash(); flyMsg(`💥 Bum! Do ${o.e} jsi narazil. Uhni, když letí proti tobě!`, 'bad');
+          const s = $('#rktShip'); s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump');
+        } else { M.dodged++; SND.whoosh(); }
+      }
+    }
+    F.obs = F.obs.filter(o => o.z > -ZC * 0.7 && !o.gone);
     if (F.landing !== null) {
       F.landing += dt;
-      const k = Math.min(1, F.landing / 2.2);
-      $('#rktPlanet').style.transform = `translate(-50%, ${(-60 + k * 75).toFixed(1)}%) scale(${(0.3 + k * 1.2).toFixed(2)})`;
-      if (k >= 1) { SND.engineStop(1.2); stopFly(); SND.thud(); land(); return; }
+      if (F.landing >= 2.4) { SND.engineStop(1.2); stopFly(); SND.thud(); land(); return; }
     }
     draw();
     F.raf = requestAnimationFrame(frame);
   }
+  /** Vesmír na canvas: hvězdy letí proti raketě, tři dráhy se sbíhají k planetě na obzoru. */
+  function drawSpace(v, dt) {
+    const cv = $('#rktCanvas'), dpr = window.devicePixelRatio || 1, { W, H, hY } = v;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#03051a'); bg.addColorStop(0.3, '#0b1240'); bg.addColorStop(1, '#1a0f3d');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const neb = g.createRadialGradient(W / 2, hY, 0, W / 2, hY, W * 0.6);
+    neb.addColorStop(0, 'rgba(120,90,255,.28)'); neb.addColorStop(1, 'rgba(120,90,255,0)');
+    g.fillStyle = neb; g.fillRect(0, 0, W, H);
+    // hvězdy: čím blíž, tím rychlejší a delší čára
+    const sp = F.speed * (F.landing !== null ? Math.max(0.15, 1 - F.landing / 2) : 1);
+    g.lineCap = 'round';
+    for (const st of F.stars) {
+      st.z -= dt * 0.9 * sp;
+      if (st.z <= 0.05) { st.z = 3; st.x = (Math.random() - 0.5) * 6; st.y = (Math.random() - 0.5) * 4; }
+      const pr = z => [W / 2 + st.x / z * W * 0.12, hY + st.y / z * H * 0.14];
+      const [x1, y1] = pr(st.z), [x2, y2] = pr(st.z + 0.06 * sp);
+      if (x1 < -20 || x1 > W + 20 || y1 < -20 || y1 > H + 20) continue;
+      const a = Math.min(1, 1.2 - st.z / 3);
+      g.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; g.lineWidth = Math.max(1, 2.2 - st.z);
+      g.beginPath(); g.moveTo(x2, y2); g.lineTo(x1, y1); g.stroke();
+    }
+    // dráhy: okraje jako zářící čáry, po nich běží světla (rychlost letu)
+    const pB = (H - hY) / (v.yc - hY);
+    g.lineWidth = 2;
+    [-1.5, -0.5, 0.5, 1.5].forEach(b => {
+      const outer = Math.abs(b) > 1;
+      g.strokeStyle = outer ? 'rgba(0,229,255,.55)' : 'rgba(0,229,255,.22)';
+      g.beginPath(); g.moveTo(W / 2, hY); g.lineTo(W / 2 + b * v.lw * pB, H); g.stroke();
+      for (let j = 0; j < 12; j++) {
+        const z = ((j * 1.2 - F.dist) % 14.4 + 14.4) % 14.4 - 0.8, p = pOf(z);
+        if (p > pB) continue;
+        g.fillStyle = outer ? 'rgba(120,240,255,.9)' : 'rgba(120,240,255,.5)';
+        g.beginPath(); g.arc(W / 2 + b * v.lw * p, hY + (v.yc - hY) * p, Math.max(1, 4 * p), 0, Math.PI * 2); g.fill();
+      }
+    });
+  }
   function draw() {
+    const v = view(), dt = F.lastDraw ? Math.min(0.1, (F.t - F.lastDraw)) : 0;
+    F.lastDraw = F.t;
+    drawSpace(v, dt);
     const rw = F.row, tb = $('#rktTimer');
-    $('#rktRocks').innerHTML = rw ? rw.nums.map((x, i) => x.gone ? '' :
-      `<span class="rkt-rock${rw.done ? ' past' : ''}" data-lane="${i}" style="left:${i * 33.333 + 16.666}%;top:${rw.y.toFixed(1)}px">${x.n}</span>`).join('') : '';
+    const fade = z => Math.max(0, Math.min(1, (Z0 + 0.2 - z) / 1.5));
+    $('#rktRocks').innerHTML = (rw ? rw.nums.map((x, i) => x.gone ? '' :
+      `<span class="rkt-rock${rw.done ? ' past' : ''}" data-lane="${i}" style="${place(v, rw.z, i)};opacity:${((rw.done ? 0.5 : 1) * fade(rw.z)).toFixed(2)}">${x.n}</span>`).join('') : '') +
+      F.obs.map(o => `<span class="rkt-obs" style="${place(v, o.z, o.lane, 1.1)};opacity:${fade(o.z).toFixed(2)}"><i style="rotate:${o.spin.toFixed(0)}deg">${o.e}</i></span>`).join('');
     tb.style.width = `${rw && !rw.done ? Math.max(0, Math.min(1, (rw.arrive - F.t) / F.travel)) * 100 : 0}%`;
     $('#rktSpeed').textContent = `${SPEED[st().up.motor - 1]} km/s`;
+    // cílová planeta na obzoru roste, jak se blíží; při přistání zaplní obrazovku
+    const prog = Math.min(1, (F.wave + (rw && rw.done ? 1 : 0.5)) / Math.max(1, F.waves));
+    const k = F.landing !== null ? 0.45 + Math.pow(Math.min(1, F.landing / 2.4), 2) * 3.2 : 0.12 + prog * 0.3;
+    const pl = $('#rktPlanet');
+    pl.style.top = `${(v.hY + (F.landing !== null ? Math.min(1, F.landing / 2.4) * v.H * 0.25 : 0)).toFixed(1)}px`;
+    pl.style.transform = `translate(-50%, -50%) scale(${k.toFixed(3)})`;
   }
   function hit(rw) {
     const x = rw.nums[F.lane], t = rw.t;
@@ -458,7 +608,6 @@
       const s = $('#rktShip'); s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump');
     }
     SND.whoosh();
-    F.gapUntil = F.t + 0.6;
   }
   function endFlight() {
     $('#rktTask').innerHTML = ''; $('#rktChoices').innerHTML = ''; $('#rktProg').textContent = '';
@@ -471,7 +620,7 @@
       return;
     }
     flyMsg(`${M.d.e} ${M.d.name} je na dohled, přistáváme!`, 'good');
-    $('#rktPlanet').textContent = M.d.e; $('#rktPlanet').hidden = false;
+    F.obs = [];
     F.landing = 0;
   }
 
@@ -480,7 +629,7 @@
     const r = st(), d = M.d, lv = r.up.motor;
     const share = M.total ? M.ok / M.total : 0;
     const load = M.kind === 'mul' ? M.box.n : M.items.length;
-    const dust = Math.round((d.dust * share + load * 2 + (M.fuelExact ? 3 : 0)) * (1 + 0.2 * (lv - 1)));
+    const dust = Math.round((d.dust * share + load * 2 + (M.fuelExact ? 3 : 0) + (M.dodged || 0)) * (1 + 0.2 * (lv - 1)));
     r.dust += dust;
     r.visited[d.id] = (r.visited[d.id] || 0) + 1;
     const key = `${M.kind}-${d.id}`, best = r.best[key] || 0;
@@ -493,6 +642,7 @@
     box(`<div class="rkt-end"><div class="rkt-landed">${d.e}<span>🚀</span></div>
       <h3>Přistál jsi ${d.at}! 🎉</h3>
       <p>✓ ${M.ok} z ${M.total} výpočtů správně · ✨ ${M.crystals} ${M.crystals === 1 ? 'krystal' : M.crystals >= 2 && M.crystals <= 4 ? 'krystaly' : 'krystalů'} z asteroidů</p>
+      ${M.dodged || M.hits ? `<p>🛰️ Překážkám ses vyhnul ${M.dodged}×${M.hits ? `, narazil jsi ${M.hits}×` : ' a ani jednou nenarazil! 👏'}</p>` : ''}
       <p>${M.fuelExact ? '⛽ Palivo přesně na litr! +3 ✨' : M.extra > 0 ? `⛽ Natankoval jsi o ${M.extra} l víc, než bylo potřeba.` : '⛽ Napodruhé už paliva bylo dost.'}</p>
       <p class="rkt-gain">Hvězdný prach: <b>+${dust} ✨</b>${lv > 1 ? ` (motor +${(lv - 1) * 20} %)` : ''} · celkem ✨ ${r.dust}</p>
       ${dust > best && best ? '<p class="rec">🏆 Nejvíc prachu z téhle cesty!</p>' : ''}
