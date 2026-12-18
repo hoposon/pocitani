@@ -6,7 +6,8 @@
    3. Náklad: naloží věci podle kabiny → kolik váží raketa i s nákladem (u násobilky: n beden po w t).
    4. Palivo: tankuje tlačítky +1 / +5 / +10. Pravidlo je na obrazovce: vzdálenost + váha
       (u násobilky dílky cesty × spotřeba na dílek). Málo paliva = raketa v půlce cesty otočí
-      a tankuje se znovu; víc je v pořádku, přesně = bonus.
+      a tankuje se znovu; přesně = bonus. Trochu navíc (do max(5 l, 25 %)) = těžší raketa, o každý
+      litr navíc méně prachu; víc = přetížená raketa se neodlepí od rampy a tankuje se znovu.
    5. Odpočet 5–1 a start: zážeh, kouř, raketa se třese a pak zrychluje vzhůru, kamera ji sleduje
       a obloha přejde do vesmíru (asi 5 s, hlasitý řev motoru).
       Let: pohled zezadu za raketou s perspektivou (canvas): hvězdy letí proti raketě, tři dráhy
@@ -14,6 +15,10 @@
       s výsledky příkladu, prolétnout tím správným (✨ krystal), špatný = náraz. Mezi příklady letí
       překážky (kometa, stará družice, balvan) v jedné nebo dvou drahách, vždy i v té, kde raketa
       zrovna je: uhnout. Čas na přečtení je driveSec, silnější motor ho o kousek zkrátí.
+      Štít ❤️❤️❤️: každý náraz (překážka i špatný asteroid) ubere srdíčko, po třetím raketa vybuchne
+      a astronaut se vrátí v záchranném modulu (prach jen za krystaly a uhnutí). První náraz do překážky
+      prorazí nádrž: palivo uniká (ručička klesá) a přiletí vesmírná čerpací stanice 🛰️⛽ s výpočtem,
+      kolik dotankovat. Správně = opravená nádrž a srdíčko zpátky, špatně = palivo dojde a raketa se vrátí.
    6. Přistání a odměna ✨ hvězdný prach: podle cíle a podílu správných, + náklad, + motor.
    Zvuky: vyrobené přímo v prohlížeči (Web Audio, bez souborů), vypínají se s ostatními zvuky
    v nastavení. Cvaknutí dílu, žuchnutí nákladu, bublání paliva, pípání odpočtu, hukot motoru
@@ -119,6 +124,8 @@
       crystal() { [1568, 2093, 2637].forEach((f, i) => tone(f, f, 0.35, 'sine', 0.13, i * 0.06)); tone(3136, 3136, 0.5, 'triangle', 0.04, 0.14); },
       crash() { hiss(320, 0.8, 0.5, 0.7, 0, 'lowpass', 70); tone(95, 38, 0.4, 'sine', 0.45); },
       whoosh() { hiss(500, 2, 0.45, 0.14, 0, 'bandpass', 2600); },
+      explode() { hiss(700, 0.5, 2.2, 0.95, 0, 'lowpass', 50); tone(90, 22, 1.5, 'sine', 0.7); hiss(3200, 0.7, 0.5, 0.35); hiss(1500, 1, 1.2, 0.3, 0.25, 'bandpass', 200); },
+      leak() { hiss(4200, 3, 0.9, 0.12, 0, 'bandpass', 2500); },
       buy() { [784, 988, 1175].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.12, i * 0.07)); hiss(5000, 2, 0.3, 0.1, 0.18); },
       /** Hukot motoru za letu; silnější motor hučí výš. */
       engineStart(level) {
@@ -391,7 +398,23 @@
     if (M.tries === 1) { M.total++; if (exact) { M.ok++; M.fuelExact = true; } }
     M.short = M.fuel < M.need;
     M.extra = M.fuel - M.need;
+    if (M.extra > maxOver()) { strain(); return; }
     countdown();
+  }
+  /** Kolik litrů navíc ještě raketa unese (pak je přetížená). */
+  const maxOver = () => Math.max(5, Math.round(M.need * 0.25));
+  const fuelHint = () => (M.kind === 'mul' ? `${M.dist} × ${M.burn}` : `${M.dist} + ${M.rw + M.cw}`);
+  /** Přetížená raketa: motor zařve, raketa se třese, ale neodlepí se. */
+  function strain() {
+    const b = $('#rktBox .rkt-build'); if (b) b.classList.add('strain');
+    $$('#rktBox button').forEach(x => { x.disabled = true; });
+    $('#rktMsg').className = 'msg'; $('#rktMsg').textContent = '🔥 Zážeh… motor řve, ale raketa se ani nehne!';
+    SND.roar(1.9);
+    setTimeout(() => {
+      if (!M || M.step !== 'fuel') return;
+      SFX.fail();
+      fuel(`🏋️ Raketa je přetížená! S ${M.fuel} l paliva je moc těžká a motor ji neodlepil od rampy. Upusť palivo a spočítej ještě jednou: ${fuelHint()}.`);
+    }, 2000);
   }
 
   /* ---------- 5. odpočet, start a let ---------- */
@@ -469,6 +492,10 @@
       travel: Math.max(3.5, readSec() - (lv - 1) * 0.5),
       stars: Array.from({ length: 160 }, () => ({ x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 4, z: 0.1 + Math.random() * 3 })) };
     M.dodged = M.dodged || 0; M.hits = M.hits || 0;
+    Object.assign(F, { hp: 3, leak: false, leakL: 0, stationDue: false, station: null, st: null, stView: null, refuel: null, paused: false, stQ: null });
+    if (!$('#rktHp')) $('#rktSpace .rkt-hud').insertAdjacentHTML('beforeend', '<span id="rktHp"></span><span id="rktFuelHud"></span>');
+    const old = $('#rktStation'); if (old) old.remove();
+    updateHp();
     setLane(1);
     SND.engineStart(lv);
     flyMsg(M.short ? '' : `Leť ${M.d.to}! Prolétni asteroidem se správným výsledkem ✨ a vyhýbej se překážkám.`);
@@ -501,18 +528,33 @@
   function frame(ts) {
     if (!F || $('#rocket').hidden) { stopFly(); return; }
     const dt = F.last ? Math.min(0.1, (ts - F.last) / 1000) : 0;
-    F.last = ts; F.t += dt;
+    F.last = ts;
+    if (F.paused) { draw(); F.raf = requestAnimationFrame(frame); return; }   // stanice / výbuch
+    F.t += dt;
     const vz = Z0 / F.travel;                         // rychlost přibližování (z za s)
     F.dist += vz * dt;
-    // plán: řada → po ní překážky → za půl cesty další řada
-    if (!F.row && F.landing === null && F.t >= F.nextAt) {
-      nextRow(); if (!F) return;
+    if (F.leak) F.leakL += dt * 2.5;
+    // plán: řada → po ní překážky → za půl cesty další řada; po proražení nádrže nejdřív stanice
+    if (!F.row && !F.station && F.landing === null && F.t >= F.nextAt) {
+      if (F.stationDue) {                              // stanice přiletí, až zmizí poslední překážka
+        if (!F.obs.length) {
+          F.stationDue = false; F.station = { z: Z0, docked: false };
+          flyMsg('🛰️⛽ Vpředu je vesmírná čerpací stanice. Zastavíme a opravíme nádrž!', 'good');
+        }
+      } else { nextRow(); if (!F) return; }
+    }
+    const sn = F.station;
+    if (sn) {
+      sn.z -= vz * dt;
+      if (!sn.docked && sn.z <= 1.3) { sn.docked = true; dock(); draw(); F.raf = requestAnimationFrame(frame); return; }
+      if (sn.z < -ZC * 0.8) { F.station = null; F.nextAt = F.t + 0.6; }
     }
     const rw = F.row;
     if (rw) {
       rw.z = rw.done ? rw.z - vz * dt : Z0 * Math.max(0, rw.arrive - F.t) / F.travel;
       if (!rw.done && rw.z <= 0) {
         rw.done = true; hit(rw);
+        if (F.dead) { draw(); F.raf = requestAnimationFrame(frame); return; }
         if (F.wave + 1 < F.waves) { spawnObstacles(); F.nextAt = F.t + F.travel * 0.55; } else F.nextAt = F.t + 1;
       }
       if (rw.done && rw.z < -ZC * 0.7) F.row = null;
@@ -523,8 +565,13 @@
         o.done = true;
         if (o.lane === F.lane) {
           o.gone = true; M.hits++;
-          SND.crash(); flyMsg(`💥 Bum! Do ${o.e} jsi narazil. Uhni, když letí proti tobě!`, 'bad');
+          SND.crash();
           const s = $('#rktShip'); s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump');
+          if (damage()) break;
+          if (!F.leak && !M.short) {
+            F.leak = true; F.stationDue = true; F.stQ = stationTask(); SND.leak();
+            flyMsg(`💥 Bum! Do ${o.e} jsi narazil a prorazil nádrž, uniká palivo! Míříme k čerpací stanici.`, 'bad');
+          } else flyMsg(`💥 Bum! Do ${o.e} jsi narazil. Uhni, když letí proti tobě!`, 'bad');
         } else { M.dodged++; SND.whoosh(); }
       }
     }
@@ -585,9 +632,20 @@
     const fade = z => Math.max(0, Math.min(1, (Z0 + 0.2 - z) / 1.5));
     $('#rktRocks').innerHTML = (rw ? rw.nums.map((x, i) => x.gone ? '' :
       `<span class="rkt-rock${rw.done ? ' past' : ''}" data-lane="${i}" style="${place(v, rw.z, i)};opacity:${((rw.done ? 0.5 : 1) * fade(rw.z)).toFixed(2)}">${x.n}</span>`).join('') : '') +
-      F.obs.map(o => `<span class="rkt-obs" style="${place(v, o.z, o.lane, 1.1)};opacity:${fade(o.z).toFixed(2)}"><i style="rotate:${o.spin.toFixed(0)}deg">${o.e}</i></span>`).join('');
+      F.obs.map(o => `<span class="rkt-obs" style="${place(v, o.z, o.lane, 1.1)};opacity:${fade(o.z).toFixed(2)}"><i style="rotate:${o.spin.toFixed(0)}deg">${o.e}</i></span>`).join('') +
+      (F.station ? `<span class="rkt-obs rkt-stn" style="${place(v, Math.max(0.2, F.station.z), 1, 1.6)};opacity:${fade(F.station.z).toFixed(2)}">🛰️<i>⛽</i></span>` : '');
     tb.style.width = `${rw && !rw.done ? Math.max(0, Math.min(1, (rw.arrive - F.t) / F.travel)) * 100 : 0}%`;
     $('#rktSpeed').textContent = `${SPEED[st().up.motor - 1]} km/s`;
+    const fh = $('#rktFuelHud');
+    if (fh) {
+      const pr = progNow();
+      const lvl = F.stView !== null ? F.stView
+        : F.refuel ? F.refuel.N * Math.max(0, 1 - (pr - F.refuel.p0) / Math.max(0.05, 1 - F.refuel.p0))
+          : Math.max(F.leak && F.stQ ? F.stQ.R : 0, M.fuel - M.need * pr - F.leakL);   // uniká jen do stavu, který ukáže stanice
+      fh.textContent = `⛽ ${Math.round(lvl)} l${F.leak ? ' 💧' : ''}`;
+      fh.className = F.leak ? 'leak' : '';
+    }
+    $('#rktShip').classList.toggle('leak', !!F.leak);
     // cílová planeta na obzoru roste, jak se blíží; při přistání zaplní obrazovku
     const prog = Math.min(1, (F.wave + (rw && rw.done ? 1 : 0.5)) / Math.max(1, F.waves));
     const k = F.landing !== null ? 0.45 + Math.pow(Math.min(1, F.landing / 2.4), 2) * 3.2 : 0.12 + prog * 0.3;
@@ -606,8 +664,114 @@
     } else {
       SND.crash(); flyMsg(`💥 Au! ${opTxt(t)} = ${t.result}`, 'bad');
       const s = $('#rktShip'); s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump');
+      if (damage()) return;
     }
     SND.whoosh();
+  }
+  const progNow = () => Math.min(1, Math.max(0, (F.wave + (F.row && F.row.done ? 1 : F.row ? 0.5 : 1)) / Math.max(1, F.waves)));
+  function updateHp() {
+    const el = $('#rktHp'); if (!el || !F) return;
+    el.textContent = '❤️'.repeat(Math.max(0, F.hp)) + '🖤'.repeat(Math.max(0, 3 - F.hp));
+  }
+  /** Náraz: ubere srdíčko štítu; po posledním raketa vybuchne. Vrací true, když vybuchla. */
+  function damage() {
+    F.hp--; updateHp();
+    if (F.hp > 0) return false;
+    boom();
+    return true;
+  }
+  function boom() {
+    F.paused = true; F.dead = true;
+    SND.engineStop(0.05); SND.explode();
+    const s = $('#rktShip');
+    s.insertAdjacentHTML('beforeend', '<b class="rkt-blast">💥</b>' + Array.from({ length: 14 }, (_, i) => {
+      const a = i / 14 * Math.PI * 2, r = 90 + Math.random() * 90;
+      return `<b class="rkt-deb" style="--dx:${(Math.cos(a) * r).toFixed(0)}px;--dy:${(Math.sin(a) * r).toFixed(0)}px">${pick(['🔩', '⚙️', '🔥', '✨', '💨'])}</b>`;
+    }).join(''));
+    s.classList.add('boom');
+    $('#rktSpace').classList.add('flash');
+    flyMsg('💥 BUM! Tři nárazy byly na štít moc a raketa vybuchla!', 'bad');
+    $('#rktTask').innerHTML = ''; $('#rktChoices').innerHTML = '';
+    setTimeout(() => {
+      s.classList.remove('boom'); $$('.rkt-blast, .rkt-deb', s).forEach(x => x.remove());
+      $('#rktSpace').classList.remove('flash');
+      stopFly();
+      if (M) abort('boom');
+    }, 2600);
+  }
+  /** Úloha u čerpací stanice: kolik dotankovat (čísla podle počítání). */
+  function stationTask() {
+    if (M.kind === 'mul') {
+      const k = Math.min(10, Math.max(2, F.waves - F.wave + rnd(0, 2))), b = M.burn;
+      return { txt: `Do cíle zbývá ještě <b>${dilku(k)}</b> cesty a na každý spálíš <b>${b} l</b>. Z nádrže skoro všechno vyteklo.`,
+        q: 'Kolik litrů natankuješ?', expr: `${k} × ${b}`, res: k * b, R: 0, N: k * b, mul: b };
+    }
+    let N, R;
+    if (M.kind === 'desitka') { N = rnd(11, 18); R = rnd(N % 10 + 1, 9); }
+    else {
+      const max = lim().addSubMax > 20 ? Math.min(100, lim().addSubMax) : 20;
+      N = rnd(Math.min(10, max), max); R = rnd(1, N - 2);
+    }
+    return { txt: `V nádrži zbývá už jen <b>${R} l</b>, ale do cíle potřebuješ ještě <b>${N} l</b>.`,
+      q: 'Kolik litrů musíš dotankovat?', expr: `${N} − ${R}`, res: N - R, R, N, mul: 0 };
+  }
+  function dock() {
+    F.paused = true;
+    const q = F.st = F.stQ || stationTask();
+    F.stView = q.R; F.leak = false;
+    SND.engineStop(0.6); SND.thud();
+    const opts = shuffle([q.res, ...wrongs(q.res, q.mul)]);
+    $('#rktSpace').insertAdjacentHTML('beforeend', `<div class="rkt-station" id="rktStation">
+      <h3>🛰️⛽ Vesmírná čerpací stanice</h3><p>${q.txt}</p><p><b>${q.q}</b></p>
+      <div class="rkt-expr">${q.expr} = ?</div>
+      <div class="row-btns">${opts.map(n => `<button class="btn" type="button" data-rkt-st="${n}">${n} l</button>`).join('')}</div></div>`);
+  }
+  function stationAnswer(v) {
+    const q = F && F.st; if (!q) return;
+    F.st = null; M.total++;
+    const el = $('#rktStation'); if (el) el.remove();
+    if (v === q.res) {
+      M.ok++;
+      F.hp = Math.min(3, F.hp + 1); updateHp();
+      F.stView = null; F.leakL = 0; F.refuel = { N: q.N, p0: progNow() };
+      SND.glug(5); SFX.ok();
+      flyMsg(`✓ ${q.expr} = ${q.res}. Nádrž je opravená a natankovaná, štít dobitý ❤️. Letíme dál!`, 'good');
+      SND.engineStart(st().up.motor);
+      F.paused = false; F.last = 0;
+      return;
+    }
+    SFX.wrong();
+    M.stRes = q.res;
+    flyMsg(`✗ ${q.expr} = ${q.res}. Natankoval jsi jen ${v} l…`, 'bad');
+    F.stView = Math.max(0, q.R + Math.min(v, q.res));
+    setTimeout(() => {
+      if (!F) return;
+      flyMsg('⛽ Palivo došlo, raketa se musí vrátit na Zemi.', 'bad');
+      SND.engineStart(st().up.motor); SND.sputter();
+      setTimeout(() => { stopFly(); if (M) abort('dry'); }, 1300);
+    }, 1500);
+  }
+  const krystal = n => (n === 1 ? 'krystal' : n >= 2 && n <= 4 ? 'krystaly' : 'krystalů');
+  /** Konec mise bez přistání (výbuch nebo prázdná nádrž): prach jen za krystaly a uhnutí. */
+  function abort(kind) {
+    const r = st(), boomed = kind === 'boom';
+    const dust = M.crystals * 2 + (M.dodged || 0);
+    r.dust += dust;
+    save();
+    notePlay('rocket');
+    head(boomed ? '💥 Raketa vybuchla' : '⛽ Došlo palivo', `✨ ${r.dust}`);
+    box(`<div class="rkt-end"><div class="rkt-landed rkt-pod">🌍<span>🪂</span></div>
+      <h3>${boomed ? 'Raketa vybuchla, ale astronaut se zachránil v modulu a na padáku se snesl na Zemi.' : 'Palivo došlo a raketa se musela vrátit na Zemi.'}</h3>
+      <p>✓ ${M.ok} z ${M.total} výpočtů správně · ✨ ${M.crystals} ${krystal(M.crystals)} z asteroidů</p>
+      <p>${boomed ? 'Štít vydrží jen dva nárazy. Uhýbej překážkám a leť asteroidem se správným výsledkem.'
+        : `U čerpací stanice bylo potřeba natankovat ${M.stRes} l.`}</p>
+      <p class="rkt-gain">Záchranný modul přivezl: <b>+${dust} ✨</b> · celkem ✨ ${r.dust}</p>
+      <div class="row-btns"><button class="btn btn-primary" type="button" data-rkt-go="${M.di}">Zkusit znovu 🔁</button>
+        <button class="btn" type="button" data-rkt="hangar">🛠️ Hangár</button>
+        <button class="btn" type="button" data-rkt="menu">🪐 Jiný cíl</button>
+        <button class="btn" type="button" data-go="games">Jiná hra</button></div></div>`);
+    SFX.fail();
+    M = null;
   }
   function endFlight() {
     $('#rktTask').innerHTML = ''; $('#rktChoices').innerHTML = ''; $('#rktProg').textContent = '';
@@ -615,12 +779,11 @@
       SND.sputter();
       stopFly();
       setTimeout(() => SFX.fail(), 900);
-      const hint = M.kind === 'mul' ? `${M.dist} × ${M.burn}` : `${M.dist} + ${M.rw + M.cw}`;
-      setTimeout(() => { if (M) fuel(`⛽ Došlo palivo v půlce cesty, raketa se vrátila na Zemi! Natankoval jsi ${M.fuel} l. Spočítej ještě jednou: ${hint}.`); }, 200);
+      setTimeout(() => { if (M) fuel(`⛽ Došlo palivo v půlce cesty, raketa se vrátila na Zemi! Natankoval jsi ${M.fuel} l. Spočítej ještě jednou: ${fuelHint()}.`); }, 200);
       return;
     }
     flyMsg(`${M.d.e} ${M.d.name} je na dohled, přistáváme!`, 'good');
-    F.obs = [];
+    F.obs = []; F.stationDue = false;
     F.landing = 0;
   }
 
@@ -629,7 +792,8 @@
     const r = st(), d = M.d, lv = r.up.motor;
     const share = M.total ? M.ok / M.total : 0;
     const load = M.kind === 'mul' ? M.box.n : M.items.length;
-    const dust = Math.round((d.dust * share + load * 2 + (M.fuelExact ? 3 : 0) + (M.dodged || 0)) * (1 + 0.2 * (lv - 1)));
+    const heavy = Math.max(0, M.extra || 0);             // litry navíc = těžší raketa = méně prachu
+    const dust = Math.max(1, Math.round((d.dust * share + load * 2 + (M.fuelExact ? 3 : 0) + (M.dodged || 0) - heavy) * (1 + 0.2 * (lv - 1))));
     r.dust += dust;
     r.visited[d.id] = (r.visited[d.id] || 0) + 1;
     const key = `${M.kind}-${d.id}`, best = r.best[key] || 0;
@@ -641,9 +805,9 @@
     head(`${d.e} Přistání ${d.at}`, `✨ ${r.dust}`);
     box(`<div class="rkt-end"><div class="rkt-landed">${d.e}<span>🚀</span></div>
       <h3>Přistál jsi ${d.at}! 🎉</h3>
-      <p>✓ ${M.ok} z ${M.total} výpočtů správně · ✨ ${M.crystals} ${M.crystals === 1 ? 'krystal' : M.crystals >= 2 && M.crystals <= 4 ? 'krystaly' : 'krystalů'} z asteroidů</p>
+      <p>✓ ${M.ok} z ${M.total} výpočtů správně · ✨ ${M.crystals} ${krystal(M.crystals)} z asteroidů</p>
       ${M.dodged || M.hits ? `<p>🛰️ Překážkám ses vyhnul ${M.dodged}×${M.hits ? `, narazil jsi ${M.hits}×` : ' a ani jednou nenarazil! 👏'}</p>` : ''}
-      <p>${M.fuelExact ? '⛽ Palivo přesně na litr! +3 ✨' : M.extra > 0 ? `⛽ Natankoval jsi o ${M.extra} l víc, než bylo potřeba.` : '⛽ Napodruhé už paliva bylo dost.'}</p>
+      <p>${M.fuelExact ? '⛽ Palivo přesně na litr! +3 ✨' : heavy ? `⛽ Natankoval jsi o ${heavy} l víc, raketa byla těžší: −${heavy} ✨. Přesně na litr by bylo +3 ✨.` : '⛽ Napodruhé už paliva bylo dost.'}</p>
       <p class="rkt-gain">Hvězdný prach: <b>+${dust} ✨</b>${lv > 1 ? ` (motor +${(lv - 1) * 20} %)` : ''} · celkem ✨ ${r.dust}</p>
       ${dust > best && best ? '<p class="rec">🏆 Nejvíc prachu z téhle cesty!</p>' : ''}
       ${next && r.dust >= cost ? `<p class="msg good">🛠️ Máš dost prachu na nový díl v Hangáru (${UP.tank.levels[r.up.tank]}). Pak doletíš ${next.to} ${next.e}</p>` : ''}
@@ -688,13 +852,16 @@
     const fu = e.target.closest('[data-rkt-fuel]');
     if (fu) { addFuel(+fu.dataset.rktFuel); return; }
     if (!F) return;
+    const sb = e.target.closest('[data-rkt-st]');
+    if (sb) { stationAnswer(+sb.dataset.rktSt); return; }
+    if (F.paused) return;
     if (e.target.closest('#rktLeft')) { setLane(F.lane - 1); return; }
     if (e.target.closest('#rktRight')) { setLane(F.lane + 1); return; }
     const sp = e.target.closest('#rktSpace');
     if (sp) { const r = sp.getBoundingClientRect(); setLane(Math.floor((e.clientX - r.left) / r.width * 3)); }
   });
   document.addEventListener('keydown', e => {
-    if ($('#rocket').hidden || !F) return;
+    if ($('#rocket').hidden || !F || F.paused) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); setLane(F.lane - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); setLane(F.lane + 1); }
     else if (['1', '2', '3'].includes(e.key)) setLane(+e.key - 1);

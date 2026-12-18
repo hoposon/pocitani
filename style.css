@@ -779,3 +779,29 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-cards-in { background: var(--card); border-radius: 18px; padding: 16px; max-width: 520px; text-align: center; }
 .cd-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .cd-card { background: #fff3c4; border-radius: 14px; padding: 16px 6px; font-size: 1.5rem; font-weight: 800; box-shadow: var(--shadow); }
+
+/* Raketa: přetížení, štít, výbuch, únik paliva, čerpací stanice */
+.rkt-build.strain { animation: rktStrain .07s linear infinite alternate; }
+@keyframes rktStrain { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px); } }
+#rktHp { letter-spacing: 1px; }
+#rktFuelHud.leak { color: #ff6b6b; font-weight: 800; animation: rktBlink .5s steps(2) infinite; }
+@keyframes rktBlink { 50% { opacity: .45; } }
+.rkt-ship.leak::after { content: '💧'; position: absolute; left: 70%; top: 60%; font-size: 1.4rem; animation: rktDrip .7s linear infinite; }
+@keyframes rktDrip { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(14px, 60px) scale(.5); opacity: 0; } }
+.rkt-ship.boom > span, .rkt-ship.boom > .rkt-fire { animation: rktGone .25s forwards; }
+@keyframes rktGone { to { transform: scale(1.6); opacity: 0; } }
+.rkt-blast { position: absolute; left: 50%; top: 40%; font-size: 3rem; transform: translate(-50%, -50%); animation: rktBlast 1.6s ease-out forwards; pointer-events: none; }
+@keyframes rktBlast { 0% { transform: translate(-50%, -50%) scale(.3); } 30% { transform: translate(-50%, -50%) scale(3.4); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(4.5); opacity: 0; } }
+.rkt-deb { position: absolute; left: 50%; top: 40%; font-size: 1.6rem; animation: rktDeb 1.8s ease-out forwards; pointer-events: none; }
+@keyframes rktDeb { to { transform: translate(var(--dx), var(--dy)) rotate(540deg); opacity: 0; } }
+.rkt-space.flash::after { content: ''; position: absolute; inset: 0; z-index: 800; background: #fff3c4; animation: rktFlash .7s ease-out forwards; pointer-events: none; }
+@keyframes rktFlash { from { opacity: .95; } to { opacity: 0; } }
+.rkt-stn { font-size: 4.2rem; filter: drop-shadow(0 0 14px rgba(120,255,160,.8)); }
+.rkt-stn i { position: absolute; right: -10px; bottom: -4px; font-size: 2rem; }
+.rkt-station { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 900; width: min(92%, 420px);
+  background: rgba(255,255,255,.96); border-radius: 16px; padding: 12px 14px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.rkt-station h3 { margin: 0 0 6px; }
+.rkt-station p { margin: 4px 0; }
+.rkt-station .rkt-expr { font-size: 1.8rem; font-weight: 900; margin: 6px 0; }
+.rkt-pod span { animation: rktPara 2s ease-in-out infinite alternate; }
+@keyframes rktPara { from { transform: translate(-6px, -8px) rotate(-6deg); } to { transform: translate(6px, 4px) rotate(6deg); } }
