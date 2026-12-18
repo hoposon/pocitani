@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Spustí lokálně aplikaci (http://localhost:8765) i API s testovací databází (127.0.0.1:8787).
+# Spustí lokálně aplikaci (http://127.0.0.1:8765, jen pro tenhle Mac) i API s testovací databází (127.0.0.1:8787).
 # Ctrl+C vypne obojí.
 #   tools/local.sh          spustí servery
 #   tools/local.sh --reset  nejdřív smaže testovací databázi a založí testovací rodinu
@@ -28,11 +28,11 @@ trap stop INT TERM EXIT
 
 (cd api && WRANGLER_SEND_METRICS=false exec npx wrangler dev --local --port 8787 --ip 127.0.0.1 --log-level warn) &
 pids+=($!)
-python3 -m http.server 8765 >/dev/null 2>&1 &
+python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
 pids+=($!)
 
 for _ in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8787/api && break; sleep 1; done
 echo
-echo "✅ Běží: http://localhost:8765"
+echo "✅ Běží: http://127.0.0.1:8765"
 echo "   Přihlášení: rodic@pocitani.test / testtest   (Ctrl+C = konec)"
 wait

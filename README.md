@@ -265,7 +265,7 @@ cd api && npm run local         # lokální API na 127.0.0.1:8787 (Worker + D1 n
 python3 -m http.server 8765     # aplikace, z kořene repozitáře
 ```
 
-Pak otevři http://localhost:8765 a přihlas se jako `rodic@pocitani.test` / `testtest`
+Pak otevři http://127.0.0.1:8765 a přihlas se jako `rodic@pocitani.test` / `testtest`
 (děti Testík a Testička; pozvánka pro další rodinu `LOKAL-TEST`). Před `local:reset` zastav `npm run local`.
 
 Ostré API i lokálně: otevři `http://localhost:8765/?api=prod` (zapamatuje se), zpět `?api=local`.
