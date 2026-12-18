@@ -130,7 +130,10 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
-    které vydělávají dvakrát víc). Když program nebyl nejkratší, jde úkol hned **✂️ zkusit kratší**: stejný úkol
+    které vydělávají dvakrát víc). Po správné odpovědi na sebrané mince se nabídne **🎲 bonusová hra** (může ji odmítnout), náhodně jedna ze tří:
+    🃏 dvojice do počtu mincí (+1 🪙 za dvojici, 25 s), 💰 pokladna (zaplať částku co nejméně mincemi: nejméně = mince
+    z cesty znovu, max 20, jinak +2) a 🎡 kolo štěstí (+2/+3/+5/×2, ale jen se správně spočítaným příkladem).
+    Když program nebyl nejkratší, jde úkol hned **✂️ zkusit kratší**: stejný úkol
     se stejným programem k úpravě, za nejkratší +5 🪙 (nic jiného se znovu nevyplácí, počet úkolů se nezvýší).
     **🗺️ Volná jízda**: bez úkolu, program jede z místa, kde auto stojí (a tam zůstane). Ve Stavebninách:
     🎮 *Jízda šipkami* (50 🪙, do konce dneška; ↰ ⬆️ ↱ na obrazovce i šipky na klávesnici), 🚜 *Stavební stroj*

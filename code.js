@@ -1084,6 +1084,99 @@
       };
     });
   }
+  /* ---------- bonusová hra po minci (nabídne se, Hugo si vybere) ---------- */
+  const bxWait = ms => new Promise(r => setTimeout(r, ms));
+  function bxScreen(html) { const a = $('#cdAsk'); a.innerHTML = html; a.hidden = false; a.classList.add('bx'); return a; }
+  function bxEnd(a) { a.hidden = true; a.classList.remove('bx'); if (T) T.bx = null; }
+  /** Nabídka: vrací počet bonusových mincí (0, když nechce nebo nic nezíská). */
+  function bonusGame(sum) {
+    return new Promise(done => {
+      const a = bxScreen(`<p>🎲 <b>Bonusová hra?</b> Můžeš si přidat pár mincí navíc.</p>
+        <div class="row-btns"><button type="button" class="btn btn-primary" data-cd-bx="yes">🎲 Hrát bonus</button>
+        <button type="button" class="btn" data-cd-bx="no">Pokračovat ▶</button></div>`);
+      T.bx = v => {
+        if (v === 'no') { bxEnd(a); done(0); return; }
+        const g = pick([bxPairs, bxTill, bxWheel]);
+        g(sum).then(n => { bxEnd(a); done(n); });
+      };
+    });
+  }
+  /** 1) Dvojice do čísla: najdi dvojice, které dají dohromady cíl. Každá +1 🪙, 25 s. */
+  function bxPairs(sum) {
+    return new Promise(done => {
+      const goal = sum >= 6 && sum <= 20 ? sum : 10;
+      const nums = [];
+      for (let i = 0; i < 4; i++) { const x = rnd(1, goal - 1); nums.push(x, goal - x); }
+      const cards = shuffle(nums.map((v, i) => ({ v, i })));
+      let sel = null, found = 0, left = 25, over = false;
+      const draw = () => bxScreen(`<p>🃏 <b>Najdi dvojice, které dají dohromady ${goal}</b> <small>· ⏱ ${left} s · ✓ ${found}</small></p>
+        <div class="cd-bx-grid">${cards.map(c => `<button type="button" class="cd-bx-card${c.gone ? ' gone' : ''}${sel === c ? ' sel' : ''}" data-cd-bx="${c.i}"${c.gone ? ' disabled' : ''}>${c.v}</button>`).join('')}</div>`);
+      const end = () => { if (over) return; over = true; clearInterval(tm);
+        bxScreen(`<p class="msg ${found ? 'good' : ''}">${found ? `🃏 Našel jsi ${found} ${found === 1 ? 'dvojici' : found < 5 ? 'dvojice' : 'dvojic'}! <b>+${found} 🪙</b>` : 'Tentokrát nic. Příště!'}</p>`);
+        bxWait(1600).then(() => done(found)); };
+      const me = T, tm = setInterval(() => { left--; if (T !== me) { over = true; clearInterval(tm); } else if (left <= 0) end(); else if (!over) draw(); }, 1000);
+      T.bx = v => {
+        if (over) return;
+        const c = cards.find(x => x.i === +v); if (!c || c.gone) return;
+        if (!sel) { sel = c; SFX.tap(); }
+        else if (sel === c) sel = null;
+        else if (sel.v + c.v === goal) { sel.gone = c.gone = true; sel = null; found++; SFX.ok(); if (found === 4) { draw(); return end(); } }
+        else { sel = null; SFX.wrong(); }
+        draw();
+      };
+      draw();
+    });
+  }
+  /** 2) Pokladna: zaplať částku co nejmenším počtem mincí. Nejméně mincí = mince z cesty ×2, jinak +2. */
+  function bxTill(sum) {
+    return new Promise(done => {
+      const amt = Math.max(3, Math.min(sum, 49)), vals = amt >= 20 ? [1, 2, 5, 10, 20] : [1, 2, 5, 10];
+      let best = 0, rest = amt; for (const v of [...vals].reverse()) { best += Math.floor(rest / v); rest %= v; }
+      const tray = [];
+      const tot = () => tray.reduce((a, b) => a + b, 0);
+      const draw = () => bxScreen(`<p>💰 <b>Zaplať ${amt} 🪙 co nejméně mincemi.</b></p>
+        <div class="row-btns">${vals.map(v => `<button type="button" class="btn cd-bx-coin" data-cd-bx="+${v}">${v}</button>`).join('')}</div>
+        <p class="cd-bx-tray">${tray.length ? tray.map((v, i) => `<button type="button" class="cd-bx-coin small" data-cd-bx="-${i}">${v}</button>`).join('') : '<small>klepni na mince nahoře</small>'}</p>
+        <p>Dáváš <b>${tot()}</b> z ${amt} · mincí: <b>${tray.length}</b></p>
+        <div class="row-btns"><button type="button" class="btn btn-primary" data-cd-bx="ok"${tot() === amt ? '' : ' disabled'}>✓ Zaplatit</button></div>`);
+      T.bx = v => {
+        if (v === 'ok') {
+          if (tot() !== amt) return;
+          const top = tray.length <= best, n = top ? Math.min(amt, 20) : 2;
+          (top ? SFX.reward : SFX.ok)();
+          bxScreen(`<p class="msg good">${top ? `💰 Nejméně mincí (${best})! <b>+${n} 🪙</b>` : `Zaplaceno ${tray.length} mincemi. Jde to i ${best}. <b>+${n} 🪙</b>`}</p>`);
+          T.bx = null; bxWait(1800).then(() => done(n)); return;
+        }
+        if (v[0] === '+') { if (tot() + +v.slice(1) <= amt) { tray.push(+v.slice(1)); SFX.tap(); } else SFX.wrong(); }
+        else tray.splice(+v.slice(1), 1);
+        draw();
+      };
+      draw();
+    });
+  }
+  /** 3) Kolo štěstí: padne odměna, ale dostane ji jen se správným výpočtem. */
+  function bxWheel(sum) {
+    return new Promise(done => {
+      const opts = [['+2', 2], ['+3', 3], ['+5', 5], ['×2', 0]];
+      const draw = (hi, note = '') => bxScreen(`<p>🎡 <b>Kolo štěstí</b></p>
+        <div class="cd-bx-wheel">${opts.map((o, i) => `<span class="${i === hi ? 'on' : ''}">${o[0]}</span>`).join('')}</div>${note}`);
+      T.bx = () => {};
+      (async () => {
+        const end = rnd(0, 3), spins = 12 + end;
+        for (let i = 0; i <= spins; i++) { draw(i % 4); SFX.tap(); await bxWait(60 + i * 12); }
+        const [lab, add] = opts[end], s0 = Math.max(1, sum);
+        const res = add ? s0 + add : s0 * 2, gain = add || Math.min(s0, 20);
+        const wr = shuffle([...new Set([res - 1, res + 1, res + 2, res - 2].filter(x => x > 0 && x !== res))]).slice(0, 2);
+        draw(end, `<p>Padlo <b>${lab}</b>! Kolik je <b>${s0} ${add ? '+ ' + add : '× 2'}</b>?</p>
+          <div class="row-btns">${shuffle([res, ...wr]).map(v => `<button type="button" class="btn" data-cd-bx="${v}">${v}</button>`).join('')}</div>`);
+        T.bx = v => {
+          const ok = +v === res; (ok ? SFX.ok : SFX.wrong)(); T.bx = null;
+          bxScreen(`<p class="msg ${ok ? 'good' : 'bad'}">${ok ? `🎡 Správně! <b>+${gain} 🪙</b>` : `Správně je ${res}. Tentokrát nic.`}</p>`);
+          bxWait(1600).then(() => done(ok ? gain : 0));
+        };
+      })();
+    });
+  }
   async function toll() {
     const t = KINDS[st().kind].gen();
     const ok = await ask(`🚧 Mýto! Závora se zvedne, až spočítáš: <b>${opTxt(t)} = ?</b>`, t.result, t.op === '×' ? t.a : 0);
@@ -1165,12 +1258,12 @@
     const t = T.task, r = st();
     T.run = { stop: false, steps: 0, ms: 300, quiet: false };
     const got = T.coins.filter(c => c.got);
-    let road$ = 0;
+    let road$ = 0, bonus$ = 0;
     try {
       if (got.length) {
         const sum = got.reduce((s, c) => s + c.v, 0), same = got.every(c => c.v === got[0].v) && got.length > 1;
         const q = same && r.kind === 'mul' ? `🪙 Sebral jsi ${got.length} mince po ${got[0].v}. <b>Kolik mincí máš?</b>` : `🪙 Sebral jsi mince ${got.map(c => c.v).join(', ')}. <b>Kolik mincí máš dohromady?</b>`;
-        if (await ask(q, sum, same ? got[0].v : 0)) road$ = sum; else T.mistakes++;
+        if (await ask(q, sum, same ? got[0].v : 0)) { road$ = sum; bonus$ = await bonusGame(sum); } else T.mistakes++;
       }
     } catch (e) { /* odešel ze hry */ }
     T.run = null; T.done = true;
@@ -1194,6 +1287,7 @@
     const usedFx = JSON.stringify(T.prog).includes('"t":"C"'), inc = income();
     const lines = [[`🏁 Dojel jsi`, COIN.task]];
     if (road$) lines.push([`🪙 Mince z cesty`, road$]);
+    if (bonus$) lines.push([`🎲 Bonusová hra`, bonus$]);
     if (short) lines.push([`✂️ Nejkratší program (${bloku(n)})`, COIN.short]);
     if (clean) lines.push([`🎯 Napoprvé a bez chyby`, COIN.clean]);
     if (usedFx) lines.push([`🧩 Vlastní blok`, COIN.fx]);
@@ -1267,6 +1361,8 @@
     if (!T) return;
     const ar = e.target.closest('[data-cd-arrow]');
     if (ar) { arrowGo(ar.dataset.cdArrow); return; }
+    const bx = e.target.closest('[data-cd-bx]');
+    if (bx && T.bx) { T.bx(bx.dataset.cdBx); return; }
     const an = e.target.closest('[data-cd-ans]');
     if (an && T.answer) { T.answer(+an.dataset.cdAns); return; }
     if (e.target.closest('#cdRun')) { if (T.run) stopRun(); else run(); return; }

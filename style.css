@@ -860,3 +860,15 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-fxex span { background: #3b82f6; color: #fff; border-radius: 8px; padding: 2px 8px; font-weight: 700; white-space: nowrap; }
 .cd-fxex b { white-space: nowrap; }
 .cd-fxex small { color: #555; }
+
+.cd-ask.bx { min-width: min(92%, 420px); }
+.cd-bx-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.cd-bx-card { font-size: 1.6rem; font-weight: 800; padding: 14px 0; border-radius: 12px; border: 3px solid #e5d9b6; background: #fff8e1; cursor: pointer; }
+.cd-bx-card.sel { border-color: #f4a100; background: #ffe7a3; }
+.cd-bx-card.gone { visibility: hidden; }
+.cd-bx-coin { border-radius: 50% !important; min-width: 58px; height: 58px; background: #ffd65a !important; border: 3px solid #c99700 !important; font-weight: 800; }
+.cd-bx-coin.small { min-width: 40px; height: 40px; font-size: 1rem; margin: 2px; cursor: pointer; }
+.cd-bx-tray { min-height: 48px; background: #f4efe2; border-radius: 12px; padding: 4px; }
+.cd-bx-wheel { display: flex; justify-content: center; gap: 8px; margin: 8px 0; }
+.cd-bx-wheel span { font-size: 1.5rem; font-weight: 800; padding: 10px 14px; border-radius: 12px; background: #eee; }
+.cd-bx-wheel span.on { background: #ffb703; transform: scale(1.15); }
