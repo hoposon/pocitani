@@ -122,7 +122,15 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     Úkoly podle počtu splněných: 0–2 rovně a otáčení (+ mince, na konci součet), 3–6 Jeď N, 7–10 mýto 🚧 s příkladem,
     11–14 pošta (schránky po 2–3 polích → Opakuj), 15–18 padající strom (❔ místa, program se zkouší ve všech
     scénářích a benzín nestačí na objíždění pořád → Když), pak náhodně. Nejkratší program počítá BFS přes stavy
-    (x, y, směr). Hvězdy: dojel, nejvýš tak dlouhý program jako nejkratší, napoprvé bez chyby. Peníze nedává.
+    (x, y, směr). Často (50 %) je cíl za autem, takže se auto musí otočit (↰↰ / ↱↱).
+    **Mince 🪙** (vlastní měna hry, `S.code.coins`): dojel +5, mince z cesty (když spočítá součet), nejkratší program +5,
+    napoprvé bez chyby +3, vlastní blok v programu +2 a příjem vlastních staveb. Za perfektní úkol občas (30 %) dárek
+    z hlavní aplikace (30 s YouTube / hraní, nálepka, dílek auta) se stejným denním stropem jako dárky v Obchodě.
+    **🏗️ Stavebniny**: 🧩 vlastní bloky (1.–5. za 30–200 🪙; *Udělej blok* → klepnout na první a poslední blok jedné řady
+    → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
+    stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
+    po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
+    které vydělávají dvakrát víc). Stav: `coins`, `slots` (při slučování maximum), `built` [[x, y, id]], `fx`.
     Stav v `S.code` (vše se při načtení převádí na čísla v rozsahu); poloha auta a rozdělaný úkol se při slučování
     berou z daného zařízení, odkryté buňky se sjednotí.
   - **Tržnice**: jako Velký obchod, ale každý zákazník chce víc kusů jedné věci (6 vajec po 4 Kč). Nejdřív se

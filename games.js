@@ -249,6 +249,9 @@
     return txt;
   }
 
+  // Programátor: občasný dárek za perfektní úkol, se stejným denním stropem jako dárky v obchodě
+  window.codeGift = () => { const o = giftOptions(); return o.length ? giveGift(pick(o)) : null; };
+
   function newOrder() {
     const goods = UPGRADES.filter(u => u.kind === 'goods');
     const own = [BASE_PACK, ...goods.filter(u => owns(u.id))];

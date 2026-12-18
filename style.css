@@ -822,3 +822,26 @@ body.fx-shake { animation: shake .12s linear 5; }
 .rkt-station .rkt-expr { font-size: 1.8rem; font-weight: 900; margin: 6px 0; }
 .rkt-pod span { animation: rktPara 2s ease-in-out infinite alternate; }
 @keyframes rktPara { from { transform: translate(-6px, -8px) rotate(-6deg); } to { transform: translate(6px, 4px) rotate(6deg); } }
+
+/* Programátor: mince, Stavebniny, vlastní bloky */
+.cd-earn { color: #b07800; font-size: 1.2rem; }
+.cd-lines { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0; font-size: .95rem; }
+.cd-lines b { color: #2a9d8f; }
+.cd-tip { display: block; font-size: .85rem; color: #555; }
+.cd-gift { margin: 6px 0; font-weight: 700; }
+.cd-shop { max-width: 640px; max-height: 88vh; overflow-y: auto; text-align: left; }
+.cd-shop h4 { margin: 14px 0 2px; }
+.cd-shop .note { margin: 0 0 6px; font-size: .85rem; }
+.cd-shop > .btn { display: block; margin: 12px auto 0; }
+.cd-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.cd-item { background: #fff3c4; border-radius: 14px; padding: 8px; box-shadow: var(--shadow); display: grid; gap: 2px; justify-items: center; text-align: center; }
+.cd-item small { font-size: .75rem; color: #555; }
+.cd-item.poor { opacity: .5; }
+.cd-item.own { background: #e3f2fd; }
+.cd-item-e { font-size: 2rem; line-height: 1.1; }
+.cd-price { font-weight: 800; color: #b07800; }
+.cd-pal-b.fx { background: #e3d7ff; }
+.cd-pal-b.mk { background: #d8f3dc; }
+.cd-pal-b.mk.on { background: #f4a300; color: #fff; }
+.cd-pal-hint { align-self: center; font-size: .85rem; color: #777; }
+.cd-blk.cd-fx { background: #7b2cbf; }
