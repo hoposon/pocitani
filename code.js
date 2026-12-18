@@ -956,19 +956,20 @@
     T.car = { x: t.sx, y: t.sy, d: t.sd, ang: t.sd };
     T.coins = t.coins.map(p => ({ p, v: p[2], got: false }));
     T.boxes = t.boxes.map(p => ({ p, done: false }));
+    T.tollsHit = new Set();
     T.moved = 0; T.mistakes = 0; T.trees = null;
   }
   function taskText() {
     const t = T.task, [e, to] = DESTS[t.dest];
     const NEWS = { jed: '🆕 Nový blok <b>⏩ Jeď N</b>: vybereš kartu s příkladem, kolik polí má auto jet.',
-      toll: '🆕 Na cestě je <b>mýto 🚧</b>: když jím projedeš, spočítáš příklad.',
+      toll: '🆕 Na cestě je <b>mýto 🚧</b>: musíš jím projet a spočítat příklad. Objet ho nejde.',
       post: '🆕 Nové bloky <b>🔁 Opakuj</b> a <b>📦 Doruč</b>: bloky uvnitř Opakuj se zopakují tolikrát, kolik ukáže karta.',
       tree: '🆕 Nový blok <b>❓ Když</b>: když je před autem strom, udělá bloky nahoře, jinak bloky pod „jinak“.' };
     let s = '';
     if (t.type === 'post') s = `📦 Rozvez balíky do všech ${t.boxes.length} schránek 📫. Ve schránce zastav a dej <b>📦 Doruč</b>.`;
     else if (t.type === 'tree') s = `🌳 Dojeď ${to} ${e}. Na místech ❔ může spadnout strom, ale nevíš kde. Program musí dojet, ať spadne kdekoli nebo nikde.
       Benzín vystačí jen na <b>${t.fuel} polí</b>, objíždět pořád nejde.`;
-    else s = `🎯 Dojeď ${to} ${e}.${t.coins.length ? ' Cestou můžeš sebrat mince 🪙.' : ''}${t.tolls.length ? ' Na cestě je mýto 🚧.' : ''}`;
+    else s = `🎯 Dojeď ${to} ${e}.${t.coins.length ? ' Cestou můžeš sebrat mince 🪙.' : ''}${t.tolls.length ? ` Cestou musíš projet ${t.tolls.length > 1 ? 'oběma mýty' : 'mýtem'} 🚧, objet ${t.tolls.length > 1 ? 'je' : 'ho'} nejde.` : ''}`;
     if (t.retry) s = `✂️ <b>Stejný úkol znovu</b>: zkus ho kratším programem. Nejkratší má <b>${bloku(t.ref)}</b>, za něj dostaneš +${COIN.short} 🪙.
       Tvůj minulý program je dole, uprav ho.${t.lvl >= 1 ? ' <i>Tip: víc ⬆️ za sebou nahradí jeden blok ⏩ Jeď N. A zkus i jinou cestu, otáčení stojí bloky.</i>' : ''} ${s} <button type="button" class="btn small" data-cd="skip">Přeskočit</button>`;
     return `${t.tow ? '<p class="msg">🚚 Auto bylo odříznuté od silnic, odtahovka ho vrátila na start.</p>' : ''}${t.news && NEWS[t.type] ? `<p class="msg good">${NEWS[t.type]}</p>` : ''}<p>${s}</p>`;
@@ -1016,7 +1017,8 @@
       if (++T.run.steps > 400) throw new Stop('long');
       const coin = T.coins.find(o => !o.got && o.p[0] === nx && o.p[1] === ny);
       if (coin) { coin.got = true; SFX.tap(); }
-      if (T.task.tolls.some(p => p[0] === nx && p[1] === ny) && !T.run.quiet) await toll();
+      const ti = T.task.tolls.findIndex(p => p[0] === nx && p[1] === ny);
+      if (ti >= 0) { if (T.tollsHit) T.tollsHit.add(ti); if (!T.run.quiet) await toll(); }
     }
   }
   /** Kam vozidlo smí: auto jen po silnici, stroj kamkoli kromě vody a staveb. */
@@ -1260,6 +1262,7 @@
         await exec(T.prog, '');
         if (t.type === 'post') { if (T.boxes.some(b => !b.done)) throw new Stop('boxes'); }
         else if (T.car.x !== t.tx || T.car.y !== t.ty) throw new Stop('end');
+        if (t.tolls.length && T.tollsHit && T.tollsHit.size < t.tolls.length) throw new Stop('toll');
       }
     } catch (e) {
       fail = e instanceof Stop ? e.why : 'err';
@@ -1274,7 +1277,7 @@
     if (fail) {
       SFX.fail();
       const why = { crash: '💥 Bum! Tam už silnice nevede.', tree: '🌳 Auto narazilo do stromu.', fuel: '⛽ Došel benzín! Objížděj jen tam, kde je strom.',
-        long: '🔁 Program běží moc dlouho.', boxes: '📫 Některé schránky zůstaly bez balíku.', err: 'Něco se pokazilo.',
+        long: '🔁 Program běží moc dlouho.', boxes: '📫 Některé schránky zůstaly bez balíku.', toll: '🚧 Mýto jsi objel! Cesta musí vést přes všechna mýta.', err: 'Něco se pokazilo.',
         end: `Program skončil, ale ${DESTS[t.dest][0]} je jinde.` }[fail];
       msg(`${why}${quietRun ? ' (v jiné zkoušce, než jsi viděl)' : ''} Oprav program a pusť ho znovu. 🔧`, 'bad');
       setTimeout(() => { if (T && !T.run) { resetObjs(); center(false); } }, 1600);
