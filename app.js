@@ -176,11 +176,12 @@ function loadState() {
   return {
     settings: mergeSettings(set),
     timeInSec: true,
-    money: s.money || 0,
+    // konto nikdy pod nulu (dřív mohl výběr odečtený na dvou zařízeních naráz dát např. −8 min)
+    money: Math.max(0, s.money || 0),
     moneyTotal: s.moneyTotal || 0,
-    video: (s.video || 0) * k,
+    video: Math.max(0, (s.video || 0) * k),
     videoTotal: (s.videoTotal || 0) * k,
-    game: (s.game || 0) * k,
+    game: Math.max(0, (s.game || 0) * k),
     gameTotal: (s.gameTotal || 0) * k,
     skills: s.skills || {},
     days: s.days || {},

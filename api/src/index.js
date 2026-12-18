@@ -95,9 +95,24 @@ async function childOf(db, s, id) {
 }
 
 const publicParent = p => ({ id: p.id, email: p.email, name: p.name, isAdmin: !!p.is_admin });
+// Starý způsob: výběr čekal, až si ho odečte tablet (applied_at IS NULL). Nové výběry odečítá rovnou server
+// ve stavu dítěte, takže tady zbydou jen ty zadané před změnou. Když se oba tablety ozvaly naráz, odečetly
+// výběr dvakrát a konto šlo do mínusu.
 async function pendingPayouts(db, childId) {
   return (await db.prepare('SELECT id, kind, amount, at FROM payouts WHERE child_id = ? AND applied_at IS NULL ORDER BY id')
     .bind(childId).all()).results;
+}
+/** Výběry za poslední den (jde je ještě zrušit) a staré čekající. */
+async function recentPayouts(db, childId) {
+  return (await db.prepare('SELECT id, kind, amount, at, applied_at FROM payouts WHERE child_id = ? AND (applied_at IS NULL OR at > ?) ORDER BY id')
+    .bind(childId, now() - 86400000).all()).results.map(p => ({ ...p, pending: p.applied_at === null }));
+}
+/** Přičte k číslu ve stavu dítěte (záporné = odečte), nikdy pod nulu; posune verzi stavu, aby si to
+    zařízení při další synchronizaci sloučila. kind je jen money | video | game (kontroluje se dřív). */
+function addToState(db, childId, kind, delta) {
+  const path = `$.${kind}`;
+  return db.prepare(`UPDATE children SET state = json_set(state, '${path}', max(0, round(coalesce(json_extract(state, '${path}'), 0) + ?, 2))),
+      state_at = max(?, state_at + 1) WHERE id = ? AND state IS NOT NULL`).bind(delta, now(), childId);
 }
 function childFull(c) {
   return { id: c.id, name: c.name, settings: parseJson(c.settings), settingsAt: c.settings_at, state: parseJson(c.state), stateAt: c.state_at };
@@ -210,7 +225,7 @@ route('GET', '/api/children/:id', async ({ req, db, params }) => {
     ...childFull(c),
     summary: parseJson(c.summary),
     rounds: rounds.map(r => ({ at: r.at, ...parseJson(r.data) })),
-    payouts: await pendingPayouts(db, c.id),
+    payouts: await recentPayouts(db, c.id),
   };
 });
 
@@ -245,15 +260,29 @@ route('POST', '/api/children/:id/payout', async ({ req, db, params, body }) => {
   const c = await childOf(db, s, params[0]);
   const amount = Math.round(+body.amount);
   if (!PAYOUT_KINDS.includes(body.kind) || !(amount > 0) || amount > 100000) fail(400, 'Neplatná částka.');
-  await db.prepare('INSERT INTO payouts (child_id, kind, amount, parent_id, at) VALUES (?, ?, ?, ?, ?)')
-    .bind(c.id, body.kind, amount, s.parent_id, now()).run();
-  return {};
+  const have = Number((parseJson(c.state) || {})[body.kind]) || 0;
+  const take = Math.min(amount, Math.floor(have));
+  if (!(take > 0)) fail(400, 'Na kontě nic není.');
+  // odečte rovnou server (atomicky se zápisem výběru); tablety si to sloučí při další synchronizaci
+  await db.batch([
+    addToState(db, c.id, body.kind, -take),
+    db.prepare('INSERT INTO payouts (child_id, kind, amount, parent_id, at, applied_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(c.id, body.kind, take, s.parent_id, now(), now()),
+  ]);
+  return { amount: take };
 });
 
 route('DELETE', '/api/children/:id/payout/:pid', async ({ req, db, params }) => {
   const s = await auth(req, db, 'parent');
   const c = await childOf(db, s, params[0]);
-  await db.prepare('DELETE FROM payouts WHERE id = ? AND child_id = ? AND applied_at IS NULL').bind(+params[1], c.id).run();
+  const p = await db.prepare('SELECT * FROM payouts WHERE id = ? AND child_id = ?').bind(+params[1], c.id).first();
+  if (!p) return {};
+  if (p.applied_at === null) {                     // starý čekající výběr: jen smazat
+    await db.prepare('DELETE FROM payouts WHERE id = ? AND applied_at IS NULL').bind(p.id).run();
+  } else {
+    if (p.at < now() - 86400000) fail(400, 'Výběr starší než den už zrušit nejde.');
+    await db.batch([addToState(db, c.id, p.kind, p.amount), db.prepare('DELETE FROM payouts WHERE id = ?').bind(p.id)]);
+  }
   return {};
 });
 

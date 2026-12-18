@@ -145,7 +145,10 @@ Povinné. Při prvním spuštění se aplikace zeptá na přihlášení rodiče 
   každé dítě má svoje data zvlášť. Do nastavení tabletu se vstupuje heslem rodiče (jen s internetem).
   Heslo se v tabletu neukládá.
 - **Stránka pro rodiče** (`rodice.html`): konto odměn s vyplácením, přehled, co mu nejde, poslední kola
-  a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplata z konta se na tabletu odečte při příštím připojení.
+  a nastavení odměn a obtížnosti zvlášť pro každé dítě. Výplatu z konta odečte rovnou server ve stavu dítěte
+  (zařízení si ji sloučí při další synchronizaci); do druhého dne jde zrušit a čas / peníze se vrátí. Dřív si
+  výběr odečítal až tablet, a když se ozvala dvě zařízení naráz, odečetl se dvakrát a konto šlo do mínusu.
+  Aplikace teď konto pod nulu nikdy nepustí.
 - **Bez internetu** se kola ukládají v tabletu a odešlou se, až bude připojení.
 - **Víc zařízení u jednoho dítěte** (tablet a počítač): každé zařízení si pamatuje verzi stavu, ze které vychází.
   Když mezitím ukládalo jiné zařízení, server stav nepřepíše a vrátí svůj; zařízení si do něj sloučí svoje změny

@@ -85,7 +85,8 @@ async function load() {
 }
 
 function balance(c, k) {
-  const pend = (c.payouts || []).filter(p => p.kind === k).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+  // odečíst jen staré čekající výběry; nové už jsou odečtené ve stavu na serveru
+  const pend = (c.payouts || []).filter(p => p.kind === k && p.pending !== false).reduce((a, p) => a + (Number(p.amount) || 0), 0);
   const num = v => Number(v) || 0; // stav posílá tablet: vždy jen číslo, nikdy HTML
   return { now: Math.max(0, num((c.state || {})[k]) - pend), total: num((c.state || {})[`${k}Total`]), pend };
 }
@@ -121,13 +122,13 @@ function childHtml() {
       <button class="btn small" type="button" data-pay="${k}" ${v.now ? '' : 'disabled'}>${b.btn}</button>
       ${v.pend ? `<span class="pending">čeká na tablet: −${b.fmt(v.pend)}</span>` : ''}</div>`;
   }).join('');
-  const pend = (c.payouts || []).map(p => `<li>${BANK[p.kind].icon} −${BANK[p.kind].fmt(p.amount)} (${fmtDate(p.at)})
+  const pend = (c.payouts || []).map(p => `<li>${BANK[p.kind].icon} −${BANK[p.kind].fmt(p.amount)} (${fmtDate(p.at)}${p.pending === false ? '' : ', čeká na tablet'})
       <button class="btn small" type="button" data-unpay="${p.id}">Zrušit</button></li>`).join('');
   const rounds = c.rounds || [];
   return `<h2>${esc(c.name)} <a class="btn small btn-primary" href="./#pair=${c.id}" target="_blank">▶ Počítat jako ${esc(c.name)} na tomhle zařízení</a></h2>
     <div class="settings">
       <fieldset><legend>Konto odměn</legend>${banks}
-        ${pend ? `<p class="note">Výběry se odečtou, až se tablet připojí:</p><ul>${pend}</ul>` : ''}
+        ${pend ? `<p class="note">Poslední výběry (už jsou odečtené, do druhého dne jdou zrušit):</p><ul>${pend}</ul>` : ''}
         ${c.state ? `<p class="note">Stav z tabletu: ${fmtDate(c.stateAt)}</p>` : '<p class="note">Tablet zatím nic neposlal.</p>'}
       </fieldset>
       ${(sum.summary || []).length ? `<fieldset><legend>Přehled</legend><table>${sum.summary.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></fieldset>` : ''}
