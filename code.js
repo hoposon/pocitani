@@ -745,7 +745,7 @@
     if (!r.seen.length) { reveal(SX, SY, 2); save(); }
     const mine = CARS.filter(c => S.cars[c.id]), car = carOf();
     head('🧑‍💻 Programátor', score());
-    $('#cdPlay').hidden = true;
+    $('#cdPlay').hidden = true; $('#cdShop').hidden = true;
     const m = $('#cdMenu'); m.hidden = false;
     const lvl = lvlOf(r.done);
     const inc = income();
@@ -767,8 +767,11 @@
   }
 
   /* ---------- Stavebniny ---------- */
-  function shop() {
-    const r = st();
+  let shopFrom = 'play';
+  /** Stavebniny jako samostatná stránka (jako sklad v Obchodě); lišta se Zpět zůstává nahoře. */
+  function shop(note = '') {
+    const r = st(), open = !$('#cdShop').hidden;
+    if (!open) shopFrom = T ? 'play' : 'menu';
     if (!T) { play(); }
     if (T.run) return;
     if (T.place) { r.coins += T.place.pr; T.place = null; save(); }
@@ -781,7 +784,9 @@
         <span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${info}${owned(x.id) ? ` · máš ${owned(x.id)}` : ''}</small><span class="cd-price">${pr} 🪙</span></button>`;
     };
     const slot = r.slots < SLOT_PRICE.length ? SLOT_PRICE[r.slots] : 0;
-    $('#cdCards').innerHTML = `<div class="cd-cards-in cd-shop"><p><b>🏗️ Stavebniny</b> · máš <b>${r.coins} 🪙</b>${inc.n ? ` · stavby ti dávají +${inc.n} 🪙 za úkol` : ''}</p>
+    $('#cdShop').innerHTML = `<div class="cd-shop-top"><button type="button" class="btn" data-cd="shopx">← Zpět</button>
+        <b>🏗️ Stavebniny</b><span class="cd-shop-coins">${r.coins} 🪙</span></div>
+      <div class="cd-shop">${note ? `<p class="msg good">${note}</p>` : ''}${inc.n ? `<p class="note">Tvoje stavby ti dávají +${inc.n} 🪙 za každý úkol.</p>` : ''}
       <h4>🧩 Vlastní bloky</h4>
       <p class="note">Z několika bloků uděláš jeden svůj. V programu se pak počítá jako 1 blok a dá se použít kolikrát chceš.</p>
       <div class="cd-shop-grid">${slot ? `<button type="button" class="cd-item${r.coins >= slot ? '' : ' poor'}" data-cd-buy="slot"${r.coins >= slot ? '' : ' disabled'}>
@@ -801,18 +806,23 @@
       <div class="cd-shop-grid">${BUILD.map(x => card(x, 'b')).join('')}</div>
       <h4>⚡ Elektrárny</h4>
       <p class="note">Rozsvítí lampy a okna v okolí. Stavby s elektřinou vydělávají dvakrát víc.${pl.length ? ` Máš ${pl.length}.` : ''}</p>
-      <div class="cd-shop-grid">${POWER.map(x => card(x, 'p')).join('')}</div>
-      <button type="button" class="btn" data-cd-card="x">Zavřít</button></div>`;
-    $('#cdCards').hidden = false;
+      <div class="cd-shop-grid">${POWER.map(x => card(x, 'p')).join('')}</div></div>`;
+    $('#cdCards').hidden = true; $('#cdMenu').hidden = true; $('#cdPlay').hidden = true; $('#cdShop').hidden = false;
+    if (!open) window.scrollTo(0, 0);
+  }
+  function shopClose(toMap) {
+    $('#cdShop').hidden = true;
+    if (!toMap && shopFrom === 'menu') menu(); else $('#cdPlay').hidden = false;
   }
   function buy(id) {
     const r = st();
     if (id === 'slot') {
       const pr = SLOT_PRICE[r.slots]; if (!pr || r.coins < pr) return;
       r.coins -= pr; r.slots++; save(); SFX.reward(); confetti(30);
-      $('#cdCards').hidden = true;
       head($('#cdHead').innerHTML, score()); renderPal();
-      msg(`🧩 Máš vlastní blok! Klepni dole na <b>🧩 Udělej blok</b>, pak na první a poslední blok v programu, ze kterých ho chceš složit.`, 'good');
+      const how = 'Klepni u bloků na <b>🧩 Udělej blok</b>, pak na první a poslední blok v programu, ze kterých ho chceš složit.';
+      msg(`🧩 Máš vlastní blok! ${how}`, 'good');
+      shop(`🧩 Koupeno! ${how}`);
       return;
     }
     if (id === 'pass' || id.startsWith('t:')) {
@@ -822,17 +832,17 @@
       r.coins -= pr;
       if (tl) r.tools[tl.id] = 1; else r.free = dayKey();
       save(); SFX.reward(); confetti(30);
-      $('#cdCards').hidden = true;
       head($('#cdHead').innerHTML, score());
       if (T.free) { taskBox(); renderPal(); }
-      msg(`${tl ? `${tl.e} ${tl.name} je tvůj!` : '🎮 Jízda šipkami platí do konce dneška.'}${T.free ? '' : ' Najdeš to ve 🗺️ Volné jízdě (v menu).'}`, 'good');
+      const t = `${tl ? `${tl.e} ${tl.name} je tvůj!` : '🎮 Jízda šipkami platí do konce dneška.'}${T.free ? '' : ' Najdeš to ve 🗺️ Volné jízdě (v menu).'}`;
+      msg(t, 'good'); shop(t);
       return;
     }
     const x = BY_ID[id]; if (!x) return;
     const pr = priceOf(x); if (r.coins < pr) return;
     r.coins -= pr; save(); SFX.tap();
     T.place = { id, pr };
-    $('#cdCards').hidden = true; V.over = false; $('[data-cd="over"]')?.classList.remove('on');
+    shopClose(true); V.over = false; $('[data-cd="over"]')?.classList.remove('on');
     head($('#cdHead').innerHTML, score());
     msg(`${x.e} Klepni na mapě na <b>volné místo</b> (tráva, ne silnice), kam ${x.name.toLowerCase()} postavíš. Mapu můžeš posouvat.
       <div class="row-btns"><button type="button" class="btn small" data-cd="placex">Zrušit (vrátit ${pr} 🪙)</button></div>`);
@@ -856,7 +866,7 @@
     T = { task, prog: [], hist: [], slot: '', at: null, pick: '', pend: null, gapBad: 0, mk: null, place: null, fxDel: '', run: null, tries: 0,
       car: { x: task.sx, y: task.sy, d: task.sd, ang: task.sd }, coins: [], boxes: [], trees: null };
     resetObjs();
-    $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
+    $('#cdMenu').hidden = true; $('#cdShop').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
     const car = carOf();
     head(`${car ? `<img class="cd-headcar" src="${car.img}" alt=""> ` : ''}🧑‍💻 Úkol ${task.retry ? `${r.done} znovu ✂️` : r.done + 1}`, score());
     $('#cdTask').innerHTML = taskText();
@@ -877,7 +887,7 @@
       run: null, tries: 0, carry: r.carry, edited: false, car: null, coins: [], boxes: [], trees: null };
     resetObjs();
     reveal(p.x, p.y, 2);
-    $('#cdMenu').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
+    $('#cdMenu').hidden = true; $('#cdShop').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
     head(freeHead(), score());
     taskBox();
     msg('');
@@ -1220,6 +1230,7 @@
       const k = a.dataset.cd;
       if (k === 'play' || k === 'next') play();
       else if (k === 'shop') shop();
+      else if (k === 'shopx') shopClose(false);
       else if (k === 'again') { if (T && T.again) { const a = T.again, r = st(); r.task = a.task; r.pos = { x: a.task.sx, y: a.task.sy, d: a.task.sd }; save(); play(); T.prog = JSON.parse(a.prog); renderProg(); } }
       else if (k === 'skip') { const r = st(); r.task = null; save(); play(); }
       else if (k === 'free') { stopRun(); playFree('car'); }

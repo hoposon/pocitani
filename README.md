@@ -126,7 +126,7 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     **Mince 🪙** (vlastní měna hry, `S.code.coins`): dojel +5, mince z cesty (když spočítá součet), nejkratší program +5,
     napoprvé bez chyby +3, vlastní blok v programu +2 a příjem vlastních staveb. Za perfektní úkol občas (30 %) dárek
     z hlavní aplikace (30 s YouTube / hraní, nálepka, dílek auta) se stejným denním stropem jako dárky v Obchodě.
-    **🏗️ Stavebniny**: 🧩 vlastní bloky (1.–5. za 30–200 🪙; *Udělej blok* → klepnout na první a poslední blok jedné řady
+    **🏗️ Stavebniny** (samostatná stránka jako sklad v Obchodě, lišta ← Zpět a mince zůstává nahoře): 🧩 vlastní bloky (1.–5. za 30–200 🪙; *Udělej blok* → klepnout na první a poslední blok jedné řady
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,

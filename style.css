@@ -829,7 +829,10 @@ body.fx-shake { animation: shake .12s linear 5; }
 .cd-lines b { color: #2a9d8f; }
 .cd-tip { display: block; font-size: .85rem; color: #555; }
 .cd-gift { margin: 6px 0; font-weight: 700; }
-.cd-shop { max-width: 640px; max-height: 88vh; overflow-y: auto; text-align: left; }
+.cd-shop { max-width: 760px; margin: 0 auto; text-align: left; padding-bottom: 24px; }
+.cd-shop-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 8px 0; margin-bottom: 4px;
+  background: var(--bg); border-bottom: 2px solid rgba(0,0,0,.06); font-size: 1.2rem; }
+.cd-shop-coins { margin-left: auto; font-weight: 800; color: #b07800; }
 .cd-shop h4 { margin: 14px 0 2px; }
 .cd-shop .note { margin: 0 0 6px; font-size: .85rem; }
 .cd-shop > .btn { display: block; margin: 12px auto 0; }
