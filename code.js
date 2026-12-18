@@ -691,6 +691,9 @@
     T.boxes.forEach(b => icon(b.p, b.done ? '📬' : '📫', 0.7));
     t.spots.forEach((p, i) => icon(p, T.trees && T.trees.includes(i) ? '🌳' : '❔', T.trees && T.trees.includes(i) ? 0.85 : 0.55));
     drawCar(g, sx, sy, z, 1);
+    V.arrows = [];
+    if (!T.free) { const a = edgeArrow(g, W, H, sx, sy, z, [t.tx, t.ty], t.type === 'post' ? '📫' : DESTS[t.dest][0], '#e09f00'); if (a) V.arrows.push([...a, 'goal']); }
+    const ca = edgeArrow(g, W, H, sx, sy, z, [Math.round(T.car.x), Math.round(T.car.y)], T.veh === 'mach' ? '🚜' : '🚗', '#d62828'); if (ca) V.arrows.push([...ca, 'car']);
   }
   function drawCar(g, sx, sy, z, k) {
     const c = T.car, car = carOf();
@@ -726,8 +729,33 @@
   function startLoop() { if (!rafOn) { rafOn = true; requestAnimationFrame(loop); } }
   function center(onTask) {
     if (!T) return;
-    if (onTask) { V.cx = (T.task.sx + T.task.tx) / 2 + 0.5; V.cy = (T.task.sy + T.task.ty) / 2 + 0.5; }
+    const gb = $('[data-cd="goal"]'); if (gb) gb.hidden = !!T.free;   // ve volné jízdě cíl není
+    if (onTask && !T.free) {
+      V.cx = (T.task.sx + T.task.tx) / 2 + 0.5; V.cy = (T.task.sy + T.task.ty) / 2 + 0.5;
+      const cv = $('#cdMap'), W = cv && cv.clientWidth, H = cv && cv.clientHeight;
+      if (W && H) {   // auto i cíl se musí vejít (s okrajem), jinak oddálit až na nejmenší zoom
+        const fit = Math.min(W / (Math.abs(T.task.tx - T.task.sx) + 3), H / (Math.abs(T.task.ty - T.task.sy) + 3));
+        if (fit < V.z) V.z = Math.max(22, Math.floor(fit));
+      }
+    }
     else { V.cx = T.car.x + 0.5; V.cy = T.car.y + 0.5; }
+  }
+  function centerGoal() { if (T && !T.free) { V.over = false; V.cx = T.task.tx + 0.5; V.cy = T.task.ty + 0.5; } }
+  /** Šipka na okraji mapy, když je věc mimo výřez: ukazuje směr a dá se na ni klepnout. */
+  function edgeArrow(g, W, H, sx, sy, z, p, e, col) {
+    const px = sx(p[0]) + z / 2, py = sy(p[1]) + z / 2, m = 30, mr = 90;   // vpravo jsou tlačítka mapy
+    if (px >= 0 && px <= W && py >= 0 && py <= H) return null;
+    const cx = (m + W - mr) / 2, cy = H / 2, dx = px - cx, dy = py - cy;
+    const k = Math.min((dx > 0 ? W - mr - cx : cx - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+    const ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
+    g.save(); g.translate(ax, ay);
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.strokeStyle = col; g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.rotate(ang); g.fillStyle = col;
+    g.beginPath(); g.moveTo(34, 0); g.lineTo(22, -9); g.lineTo(22, 9); g.closePath(); g.fill();
+    g.restore();
+    g.font = '24px serif'; g.fillText(e, ax, ay + 2);
+    return [ax, ay];
   }
 
   /* ---------- obrazovky ---------- */
@@ -1352,6 +1380,7 @@
       else if (k === 'zout') V.z = Math.max(22, V.z - 10);
       else if (k === 'over') { V.over = !V.over; center(false); a.classList.toggle('on', V.over); }
       else if (k === 'me') { V.over = false; center(false); }
+      else if (k === 'goal') centerGoal();
       return;
     }
     const kd = e.target.closest('[data-cd-kind]');
@@ -1435,7 +1464,10 @@
   });
   document.addEventListener('pointerup', e => {
     const d = drag; drag = null;
-    if (d && T && T.place && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 8) placeAt(e.clientX, e.clientY);
+    if (!d || !T || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) >= 8) return;
+    const rc = $('#cdMap').getBoundingClientRect(), hit = (V.arrows || []).find(([ax, ay]) => Math.hypot(e.clientX - rc.left - ax, e.clientY - rc.top - ay) < 30);
+    if (hit) { if (hit[2] === 'goal') centerGoal(); else { V.over = false; center(false); } return; }
+    if (T.place) placeAt(e.clientX, e.clientY);
   });
   document.addEventListener('pointercancel', () => { drag = null; });
 })();
