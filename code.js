@@ -281,7 +281,7 @@
       }
       const next = [[x, y, (d + 3) % 4, []], [x, y, (d + 1) % 4, []]];
       let nx = x, ny = y; const via = [];
-      for (let n = 1; n <= (allowJ ? 10 : 1); n++) {
+      for (let n = 1; n <= (allowJ ? 20 : 1); n++) {   // stejně jako výběr čísla u Jeď N (1–20)
         nx += DX[d]; ny += DY[d];
         if (!road(nx, ny) || block(nx, ny) || Math.abs(nx - sx) > 26 || Math.abs(ny - sy) > 26) break;
         via.unshift([nx, ny]);
@@ -932,7 +932,7 @@
       Benzín vystačí jen na <b>${t.fuel} polí</b>, objíždět pořád nejde.`;
     else s = `🎯 Dojeď ${to} ${e}.${t.coins.length ? ' Cestou můžeš sebrat mince 🪙.' : ''}${t.tolls.length ? ' Na cestě je mýto 🚧.' : ''}`;
     if (t.retry) s = `✂️ <b>Stejný úkol znovu</b>: zkus ho kratším programem. Nejkratší má <b>${bloku(t.ref)}</b>, za něj dostaneš +${COIN.short} 🪙.
-      Tvůj minulý program je dole, uprav ho. ${s} <button type="button" class="btn small" data-cd="skip">Přeskočit</button>`;
+      Tvůj minulý program je dole, uprav ho.${t.lvl >= 1 ? ' <i>Tip: víc ⬆️ za sebou nahradí jeden blok ⏩ Jeď N. A zkus i jinou cestu, otáčení stojí bloky.</i>' : ''} ${s} <button type="button" class="btn small" data-cd="skip">Přeskočit</button>`;
     return `${t.tow ? '<p class="msg">🚚 Auto bylo odříznuté od silnic, odtahovka ho vrátila na start.</p>' : ''}${t.news && NEWS[t.type] ? `<p class="msg good">${NEWS[t.type]}</p>` : ''}<p>${s}</p>`;
   }
   const msg = (t, cls = '') => { const m = $('#cdMsg'); m.className = `msg ${cls}`; m.innerHTML = t; };
