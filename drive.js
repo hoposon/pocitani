@@ -593,6 +593,13 @@
     el.textContent = b.length ? `🏆 rekord ${fmtS(Math.min(...b))}` : '';
   };
   window.openDrive = openDrive;
+  // ✖ během jízdy nebo na konci vrací na výběr auta (hlavní stránku Jízdy), teprve odtud do seznamu her
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#drive .game-head [data-go="games"]')) return;
+    if (!$('#drvSetup').hidden && $('#drvRide').hidden && $('#drvEnd').hidden) return;
+    e.stopPropagation(); e.preventDefault();
+    openDrive();
+  }, true);
 
   /* ---------- ovládání ---------- */
   document.addEventListener('click', e => {

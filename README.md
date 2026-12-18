@@ -173,6 +173,10 @@ node tools/check-word-problems.js
 
 Žádné AI API za běhu, takže na veřejné stránce není žádný klíč.
 
+Křížek ✖ v Jízdě, Raketě a Programátoru vrací uprostřed hry (jízda, mise, Hangár, úkol, volná jízda, Stavebniny)
+na hlavní stránku hry a teprve odtud do Her s čísly. Desítky / Stovky a Obchod se spouští přímo ze seznamu her,
+takže ✖ vede rovnou tam.
+
 ## Odemykání
 
 Karty na úvodní obrazovce, hry s čísly i těžší úrovně uvnitř karet se odemykají podle pevné tabulky

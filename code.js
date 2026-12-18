@@ -741,6 +741,7 @@
   }
   function menu() {
     const r = st();
+    if (T && T.place) { r.coins += T.place.pr; save(); }   // rozestavěná koupě: mince zpátky
     T = null;
     if (!r.seen.length) { reveal(SX, SY, 2); save(); }
     const mine = CARS.filter(c => S.cars[c.id]), car = carOf();
@@ -784,7 +785,8 @@
         <span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${info}${owned(x.id) ? ` · máš ${owned(x.id)}` : ''}</small><span class="cd-price">${pr} 🪙</span></button>`;
     };
     const slot = r.slots < SLOT_PRICE.length ? SLOT_PRICE[r.slots] : 0;
-    $('#cdShop').innerHTML = `<div class="cd-shop-top"><button type="button" class="btn" data-cd="shopx">← Zpět</button>
+    const back = shopFrom === 'menu' ? '← Zpět do menu' : T.free ? `← Zpět do ${T.veh === 'mach' ? 'stavění' : 'volné jízdy'}` : T.done ? '← Zpět' : '← Zpět k úkolu';
+    $('#cdShop').innerHTML = `<div class="cd-shop-top"><button type="button" class="btn" data-cd="shopx">${back}</button>
         <b>🏗️ Stavebniny</b><span class="cd-shop-coins">${r.coins} 🪙</span></div>
       <div class="cd-shop">${note ? `<p class="msg good">${note}</p>` : ''}${inc.n ? `<p class="note">Tvoje stavby ti dávají +${inc.n} 🪙 za každý úkol.</p>` : ''}
       <h4>🧩 Vlastní bloky</h4>
@@ -904,6 +906,7 @@
     $('#cdTask').innerHTML = `<div class="row-btns cd-veh">
         <button type="button" class="btn small${car ? ' btn-primary' : ''}" data-cd="veh-car">🚗 Auto</button>
         ${r.tools.mach ? `<button type="button" class="btn small${car ? '' : ' btn-primary'}" data-cd="veh-mach">🚜 Stavební stroj</button>` : ''}
+        <button type="button" class="btn small" data-cd="shop">🏗️ Stavebniny</button>
         <button type="button" class="btn small" data-cd="menu">↩ Úkoly</button></div>
       <p>${car ? '🗺️ Jezdi městem, kam chceš. Program pojede z místa, kde auto stojí.' : `🚜 Stroj jezdí i po trávě. ${T.carry ? `Veze ${bInfo(T.carry).e}.` : ''}
         ${r.tools.demo || r.tools.crane ? '' : 'Bourání a jeřáb koupíš ve 🏗️ Stavebninách.'}`}
@@ -1082,12 +1085,13 @@
     mnothing: '💨 Před strojem nic není.', mfull: '🪝 Stroj už něco veze. Nejdřív to 📍 polož.', mempty: '📍 Stroj nic neveze. Nejdřív 🪝 zvedni stavbu.',
     mbusy: '📍 Tam položit nejde (silnice, voda nebo tam už stojí stavba).' };
   async function runFree(prog, quick) {
-    const r = st();
+    const r = st(), me = T;
     T.run = { stop: false, steps: 0, ms: quick ? 150 : 260, quiet: !!quick };
     T.moved = 0; T.lay = false;
     if (!quick) { setRunning(true); msg(T.veh === 'mach' ? '🚜 Stroj jede…' : '🚗 Jedeme…'); }
     let fail = null;
     try { await exec(prog, '', !!quick); } catch (e) { fail = e instanceof Stop ? e.why : 'err'; if (!(e instanceof Stop)) console.error(e); }
+    if (T !== me) return;
     light('');
     T.run = null; T.lay = false;
     const c = T.car; c.x = Math.round(c.x); c.y = Math.round(c.y); c.ang = c.d;
@@ -1106,6 +1110,7 @@
   }
   async function run() {
     if (!T || T.run || T.done) return;
+    const me = T;
     if (!T.prog.length) { msg('Nejdřív poskládej program z bloků dole. ⬇️', 'bad'); return; }
     if (T.free) { await runFree(T.prog); return; }
     $('#cdCards').hidden = true;
@@ -1129,6 +1134,7 @@
       fail = e instanceof Stop ? e.why : 'err';
       if (!(e instanceof Stop)) console.error(e);
     }
+    if (T !== me) return;   // mezitím odešel do menu
     light('');
     const quietRun = T.run && T.run.quiet;
     T.run = null;
@@ -1303,6 +1309,12 @@
     const t = { ArrowUp: 'F', ArrowLeft: 'L', ArrowRight: 'R' }[e.key];
     if (t && !e.target.closest('input, textarea')) { e.preventDefault(); arrowGo(t); }
   });
+  // ✖ uvnitř hry vrací na hlavní stránku Programátora, teprve z ní do seznamu her
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#code .game-head [data-go="games"]') || !$('#cdMenu').hidden) return;
+    e.stopPropagation(); e.preventDefault();
+    stopRun(); menu(); window.scrollTo(0, 0);
+  }, true);
   // posouvání mapy prstem / myší
   let drag = null;
   document.addEventListener('pointerdown', e => {

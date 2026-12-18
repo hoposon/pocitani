@@ -195,7 +195,8 @@
     return shuffle([...c]).slice(0, 2);
   }
   const head = (title, score = '') => { $('#rktHead').innerHTML = title; $('#rktScore').innerHTML = score; };
-  const box = html => { $('#rktBox').innerHTML = html; $('#rktBox').hidden = false; $('#rktFly').hidden = true; };
+  let atMenu = false;
+  const box = html => { atMenu = false; $('#rktBox').innerHTML = html; $('#rktBox').hidden = false; $('#rktFly').hidden = true; };
 
   /* ---------- kosmodrom: výběr počítání a cíle ---------- */
   function openRocket() {
@@ -222,6 +223,7 @@
           ${v ? `<small class="rkt-been">✓ byl jsi tu ${v}×</small>` : ''}</button>`;
       }).join('')}</div>
       <p class="note">Postav raketu, nalož náklad, spočítej palivo a leť! Za každou misi dostaneš hvězdný prach a v Hangáru si koupíš lepší díly.</p>`);
+    atMenu = true;
   }
 
   /* ---------- hangár ---------- */
@@ -828,6 +830,12 @@
     el.textContent = x.dust || Object.keys(x.visited).length ? `✨ ${x.dust} · 🪐 ${Object.keys(x.visited).length} z ${DESTS.length}` : '';
   };
   window.openRocket = openRocket;
+  // ✖ během mise nebo v Hangáru vrací do Kosmodromu (hlavní stránky Rakety), teprve odtud do seznamu her
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#rocket .game-head [data-go="games"]') || (atMenu && !F)) return;
+    e.stopPropagation(); e.preventDefault();
+    openRocket();
+  }, true);
 
   /* ---------- ovládání ---------- */
   document.addEventListener('click', e => {
