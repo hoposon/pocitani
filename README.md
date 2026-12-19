@@ -130,7 +130,11 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
-    které vydělávají dvakrát víc). **Senzory (od 12. úkolu):** 🌽 *kukuřičné bludiště* a 🚦 *dopravní hřiště* jsou dráhy vedle města (auto se pak vrátí,
+    které vydělávají dvakrát víc). **Zakázky od města (od 4. úkolu, asi třetina úkolů):** jen od staveb, které si postavil ve Stavebninách.
+    🚒 hasiči – dojeď k ohni 🔥 do N polí, 🏥 nemocnice – vyzvedni pacienta 🤕 a odvez ho, 🏫 škola – posbírej 2–3 děti 🧒,
+    🍦 zmrzlinárna – rozvez zmrzlinu dětem a vrať se, než roztaje (N polí). Vyzvedává se průjezdem (i v Jeď N),
+    pořadí libovolné. Odměna +6/+8 🪙 navíc, počet zakázek `jobs`.
+    **Senzory (od 12. úkolu):** 🌽 *kukuřičné bludiště* a 🚦 *dopravní hřiště* jsou dráhy vedle města (auto se pak vrátí,
     kde stálo). Program se pustí na 3 zkoušky a bludiště se pokaždé změní / semafory svítí jinak, takže vyklikaná cesta
     nestačí: potřeba jsou bloky 🔁 *Dokud nejsi v cíli*, ❓ *Když je volno* ⬆️/↰/↱ / *Když je červená* a ⏳ *Počkej*
     (na zelenou = chyba, auta troubí). Nejkratší: bludiště jen doprava 4 bloky, doleva i doprava 6, hřiště 4.
