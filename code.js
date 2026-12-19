@@ -1542,13 +1542,14 @@
     mnothing: '💨 Před strojem nic není.', mfull: '🪝 Stroj už něco veze. Nejdřív to 📍 polož.', mempty: '📍 Stroj nic neveze. Nejdřív 🪝 zvedni stavbu.',
     mbusy: '📍 Tam položit nejde (silnice, voda nebo tam už stojí stavba).' };
   async function runFree(prog, quick) {
-    const r = st(), me = T;
+    let r = st(); const me = T;
     T.run = { stop: false, steps: 0, ms: quick ? 150 : 260, quiet: !!quick };
     T.moved = 0; T.lay = false;
     if (!quick) { setRunning(true); msg(T.veh === 'mach' ? '🚜 Stroj jede…' : '🚗 Jedeme…'); }
     let fail = null;
     try { await exec(prog, '', !!quick); } catch (e) { fail = e instanceof Stop ? e.why : 'err'; if (!(e instanceof Stop)) console.error(e); }
     if (T !== me) return;
+    r = st();   // stav mohl být mezitím sloučený se serverem
     light('');
     T.run = null; T.lay = false;
     const c = T.car; c.x = Math.round(c.x); c.y = Math.round(c.y); c.ang = c.d;
@@ -1616,7 +1617,8 @@
     await finish();
   }
   async function finish() {
-    const t = T.task, r = st();
+    const t = T.task, me = T;
+    let r = st();
     T.run = { stop: false, steps: 0, ms: 300, quiet: false };
     const got = T.coins.filter(c => c.got);
     let road$ = 0, bonus$ = 0;
@@ -1627,6 +1629,8 @@
         if (await ask(q, sum, same ? got[0].v : 0)) { road$ = sum; bonus$ = await bonusGame(sum); } else T.mistakes++;
       }
     } catch (e) { /* odešel ze hry */ }
+    if (T !== me) return;
+    r = st();   // během otázky / bonusu mohla synchronizace načíst sloučený stav (nový objekt S): mince psát do aktuálního
     T.run = null; T.done = true;
     setRunning(false);
     const n = count(T.prog), short = n <= t.ref, clean = T.tries === 1 && !T.mistakes && !T.gapBad;
