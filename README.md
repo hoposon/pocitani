@@ -130,7 +130,11 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
-    které vydělávají dvakrát víc). **Zakázky od města (od 4. úkolu, asi třetina úkolů):** jen od staveb, které si postavil ve Stavebninách.
+    které vydělávají dvakrát víc). **Hotové bloky a schopnosti auta (Stavebniny):** 🎁 hotové bloky 🔄 Otoč se, 🦘/🐸 Uhni vlevo/vpravo, 🧭 Průzkumník
+    bludiště (pravidlo pravé ruky, od 15. úkolu) a 🚦 Opatrný řidič (od 18.) – jsou v `fx` s pevným id (`rturn`…),
+    nezabírají místa na vlastní bloky. 🚗 Schopnosti `ab`: ⚡ Turbo (rovně až ke křižovatce) a ⤴️ Skok (o 2 políčka,
+    přes cokoli; za překážkou musí být silnice). Při slučování `ab.*` maximum.
+    **Zakázky od města (od 4. úkolu, asi třetina úkolů):** jen od staveb, které si postavil ve Stavebninách.
     🚒 hasiči – dojeď k ohni 🔥 do N polí, 🏥 nemocnice – vyzvedni pacienta 🤕 a odvez ho, 🏫 škola – posbírej 2–3 děti 🧒,
     🍦 zmrzlinárna – rozvez zmrzlinu dětem a vrať se, než roztaje (N polí). Vyzvedává se průjezdem (i v Jeď N),
     pořadí libovolné. Odměna +6/+8 🪙 navíc, počet zakázek `jobs`.

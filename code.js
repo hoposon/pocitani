@@ -89,11 +89,28 @@
     { id: 'crane', e: '🪝', name: 'Jeřáb', price: 80, info: 'bloky 🪝 Zvedni a 📍 Polož: přenese stavbu nebo dům jinam' },
   ];
   const PASS_PRICE = 50;
+  const ABIL = [
+    { id: 'turbo', e: '⚡', name: 'Turbo', price: 100, info: 'blok ⚡ Turbo: auto jede rovně až k další křižovatce – nemusíš počítat políčka' },
+    { id: 'jump', e: '⤴️', name: 'Skok', price: 150, info: 'blok ⤴️ Skok: přeskočí jedno políčko – strom, dům i trávu mezi dvěma ulicemi' },
+  ];
   const OBJS = new Set(DIST.flatMap(d => d.objs).filter(Boolean));
   /** Stavba podle id: koupená (BUILD/POWER) nebo přenesený dům z města („o:🏡“). */
   const bInfo = id => BY_ID[id] || (typeof id === 'string' && id.startsWith('o:') && OBJS.has(id.slice(2)) ? { id, e: id.slice(2), inc: 0 } : null);
   const SLOT_PRICE = [30, 60, 100, 150, 200];             // 1. až 5. vlastní blok
-  const FX_ICONS = ['🔄', '🦘', '🌀', '🐌', '🚀', '🐸', '⭐', '🎯'];
+  const FX_ICONS = ['🔄', '🦘', '🌀', '🐌', '🚀', '🐸', '⭐', '🎯', '🧭', '🚦'];
+  // hotové bloky ve Stavebninách (ukázka, k čemu vlastní bloky jsou); nezabírají místo na vlastní bloky
+  const J2 = { t: 'J', n: 2, e: '2' };
+  const READY = [
+    { id: 'rturn', ico: '🔄', name: 'Otoč se', price: 25, p: [{ t: 'R' }, { t: 'R' }], info: '↱ ↱ v jednom bloku' },
+    { id: 'rleft', ico: '🦘', name: 'Uhni vlevo', price: 30, p: [{ t: 'L' }, J2, { t: 'R' }], info: '↰ ⏩2 ↱ – o ulici vlevo a dál stejným směrem' },
+    { id: 'rright', ico: '🐸', name: 'Uhni vpravo', price: 30, p: [{ t: 'R' }, J2, { t: 'L' }], info: '↱ ⏩2 ↰ – o ulici vpravo a dál stejným směrem' },
+    { id: 'rmaze', ico: '🧭', name: 'Průzkumník bludiště', price: 120, at: 15,
+      p: [{ t: 'W', b: [{ t: 'Q', s: 'R', a: [{ t: 'R' }, { t: 'F' }], b: [{ t: 'Q', s: 'F', a: [{ t: 'F' }], b: [{ t: 'L' }] }] }] }],
+      info: 'drží se pravé ruky: projede každé bludiště jedním blokem' },
+    { id: 'rlite', ico: '🚦', name: 'Opatrný řidič', price: 80, at: 18,
+      p: [{ t: 'W', b: [{ t: 'Q', s: 'red', a: [{ t: 'A' }], b: [{ t: 'F' }] }] }], info: 'dokud nejsi v cíli: na červenou počká, jinak jede' },
+  ];
+  const isReady = id => READY.some(x => x.id === id);
   const COIN = { task: 5, short: 5, clean: 3, fx: 2 };
   let T = null;          // běžící úkol (obrazovka)
   let V = { z: 44, cx: SX, cy: SY, over: false };          // kamera: velikost políčka, střed v políčkách
@@ -184,6 +201,8 @@
     r.ed = ed;
     const tl = r.tools && typeof r.tools === 'object' ? r.tools : {};
     r.tools = Object.fromEntries(TOOLS.map(t => [t.id, int(tl[t.id], 0, 1)]));
+    const ab = r.ab || {};
+    r.ab = Object.fromEntries(ABIL.map(a => [a.id, int(ab[a.id], 0, 1)]));
     r.free = typeof r.free === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.free) ? r.free : '';
     r.carry = bInfo(r.carry) ? r.carry : null;
     const mp = r.mpos || {};
@@ -198,7 +217,7 @@
       taken.add(k); return true;
     }).slice(0, 400);
     r.fx = (Array.isArray(r.fx) ? r.fx : []).filter(f => f && typeof f.id === 'string' && /^[a-z0-9]{1,12}$/.test(f.id))
-      .slice(0, SLOT_PRICE.length).map(f => ({ id: f.id, ico: FX_ICONS.includes(f.ico) ? f.ico : FX_ICONS[0], p: cleanProg(f.p, 0, { n: 0 }) }))
+      .slice(0, SLOT_PRICE.length + READY.length).map(f => ({ id: f.id, ico: FX_ICONS.includes(f.ico) ? f.ico : FX_ICONS[0], p: cleanProg(f.p, 0, { n: 0 }) }))
       .filter(f => f.p.length);
     return r;
   }
@@ -238,6 +257,7 @@
   const owned = id => S.code.built.filter(b => b[2] === id).length;
   const priceOf = x => Math.round(x.price * (1 + 0.25 * owned(x.id)) / 5) * 5;
   const fxOf = id => S.code.fx.find(f => f.id === id);
+  const ownFx = () => S.code.fx.filter(f => !isReady(f.id)).length;   // vlastní (ne hotové) bloky zabírají místa
   let SEEN = null, SEEN_OF = null;
   function seenSet() {
     const r = S.code;
@@ -596,6 +616,8 @@
     W: { ico: '🔁', name: 'Dokud nejsi v cíli', lvl: 5 },
     Q: { ico: '❓', name: 'Když je…', lvl: 5 },
     A: { ico: '⏳', name: 'Počkej', lvl: 6 },
+    B: { ico: '⚡', name: 'Turbo', lvl: 99, ab: 'turbo' },
+    G: { ico: '⤴️', name: 'Skok', lvl: 99, ab: 'jump' },
     S: { ico: '🛣️', name: 'Pokládej silnici', lvl: 99, tool: 'mach' },
     X: { ico: '✋', name: 'Přestaň', lvl: 99, tool: 'mach' },
     Z: { ico: '💥', name: 'Zbourej', lvl: 99, tool: 'demo' },
@@ -678,10 +700,10 @@
   }
   function renderPal() {
     const lvl = T.task.lvl >= MIX ? 9 : T.task.lvl, r = st();
-    $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => x.lvl <= lvl || (T.free && T.veh === 'mach' && x.tool && r.tools[x.tool])).map(([k, x]) =>
+    $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => (x.ab ? r.ab[x.ab] && T.veh !== 'mach' : x.lvl <= lvl || (T.free && T.veh === 'mach' && x.tool && r.tools[x.tool]))).map(([k, x]) =>
       `<button type="button" class="cd-pal-b" data-cd-add="${k}"><span>${x.ico}</span>${x.name}${k === 'J' ? ' N' : k === 'P' ? ' N×' : ''}</button>`).join('') +
       r.fx.map(f => `<button type="button" class="cd-pal-b fx" data-cd-add="C:${f.id}" title="${esc(fxText(f.p))}"><span>${f.ico}</span>${fxText(f.p, 4)}</button>`).join('') +
-      (r.slots > r.fx.length ? `<button type="button" class="cd-pal-b mk${T.mk ? ' on' : ''}" data-cd="mk"><span>🧩</span>${T.mk ? 'Zrušit' : 'Udělej blok'}</button>`
+      (r.slots > ownFx() ? `<button type="button" class="cd-pal-b mk${T.mk ? ' on' : ''}" data-cd="mk"><span>🧩</span>${T.mk ? 'Zrušit' : 'Udělej blok'}</button>`
         : !r.slots && r.done >= 1 ? '<span class="cd-pal-hint">🧩 Vlastní blok koupíš ve 🏗️ Stavebninách</span>' : '');
   }
   /** Krátký popis obsahu vlastního bloku z ikon („↰ ↰“). */
@@ -695,7 +717,7 @@
   function mkStart() {
     const r = st();
     if (T.mk) { T.mk = null; renderPal(); renderProg(); msg(''); return; }
-    if (r.fx.length >= r.slots) return;
+    if (ownFx() >= r.slots) return;
     if (!T.prog.length) { msg('Nejdřív dej do programu bloky, ze kterých chceš udělat vlastní blok.', 'bad'); return; }
     T.mk = { a: null }; T.pick = '';
     renderPal(); renderProg();
@@ -879,7 +901,7 @@
     });
     T.boxes.forEach(b => icon(b.p, b.done ? '📬' : '📫', 0.7));
     t.spots.forEach((p, i) => icon(p, T.trees && T.trees.includes(i) ? '🌳' : '❔', T.trees && T.trees.includes(i) ? 0.85 : 0.55));
-    drawCar(g, sx, sy, z, 1);
+    drawCar(g, sx, sy, z, 1 + (T.hop || 0));
     V.arrows = [];
     if (!T.free) { const a = edgeArrow(g, W, H, sx, sy, z, [t.tx, t.ty], t.type === 'post' ? '📫' : goalIco(t), '#e09f00'); if (a) V.arrows.push([...a, 'goal']); }
     const ca = edgeArrow(g, W, H, sx, sy, z, [Math.round(T.car.x), Math.round(T.car.y)], T.veh === 'mach' ? '🚜' : '🚗', '#d62828'); if (ca) V.arrows.push([...ca, 'car']);
@@ -1012,7 +1034,7 @@
       <h4>🧩 Vlastní bloky</h4>
       <p class="note">Z několika bloků uděláš jeden svůj. V programu se pak počítá jako 1 blok a dá se použít kolikrát chceš.
         Hodí se na to, co děláš pořád dokola.</p>
-      <details class="cd-fxhelp"${r.slots && !r.fx.length ? ' open' : ''}><summary>💡 Jak na to a příklady</summary>
+      <details class="cd-fxhelp"${r.slots && !ownFx() ? ' open' : ''}><summary>💡 Jak na to a příklady</summary>
         <ol><li>Poskládej bloky do programu jako obvykle.</li>
           <li>Klepni u bloků na <b>🧩 Udělej blok</b>.</li>
           <li>Klepni na <b>první</b> a pak na <b>poslední</b> blok, který do něj patří.</li>
@@ -1023,8 +1045,21 @@
         <p class="note">Vlastní blok jde dát i do 🔁 Opakuj. Když ho už nepotřebuješ, smažeš ho tady 🗑️ a místo na nový ti zůstane.</p></details>
       <div class="cd-shop-grid">${slot ? `<button type="button" class="cd-item${r.coins >= slot ? '' : ' poor'}" data-cd-buy="slot"${r.coins >= slot ? '' : ' disabled'}>
           <span class="cd-item-e">🧩</span><b>${r.slots ? 'Další vlastní blok' : 'Vlastní blok'}</b><small>máš ${r.slots} z ${SLOT_PRICE.length}</small><span class="cd-price">${slot} 🪙</span></button>` : ''}
-        ${r.fx.map(f => `<div class="cd-item own"><span class="cd-item-e">${f.ico}</span><small>${esc(fxText(f.p))}</small>
+        ${r.fx.filter(f => !isReady(f.id)).map(f => `<div class="cd-item own"><span class="cd-item-e">${f.ico}</span><small>${esc(fxText(f.p))}</small>
           <button type="button" class="btn small" data-cd-fxdel="${f.id}">${T.fxDel === f.id ? 'Opravdu smazat?' : '🗑️'}</button></div>`).join('')}</div>
+      <h4>🎁 Hotové bloky</h4>
+      <p class="note">Bloky, které už někdo poskládal za tebe. Počítají se jako 1 blok a nezabírají místo na tvoje vlastní bloky.
+        Podívej se, co je uvnitř – a pak si zkus udělat vlastní.</p>
+      <div class="cd-shop-grid">${READY.map(x => {
+        const have = fxOf(x.id), lock = x.at && r.done < x.at, can = !have && !lock && r.coins >= x.price;
+        return have ? `<div class="cd-item own"><span class="cd-item-e">${x.ico}</span><b>${x.name}</b><small>${esc(fxText(x.p))} · ${x.info}</small><span class="cd-price">✓ máš</span></div>`
+          : `<button type="button" class="cd-item${can ? '' : ' poor'}" data-cd-buy="fx:${x.id}"${can ? '' : ' disabled'}><span class="cd-item-e">${x.ico}</span><b>${x.name}</b>
+            <small>${lock ? `🔒 od ${x.at}. úkolu` : `${esc(fxText(x.p))} · ${x.info}`}</small><span class="cd-price">${x.price} 🪙</span></button>`;
+      }).join('')}</div>
+      <h4>🚗 Schopnosti auta</h4>
+      <p class="note">Nové bloky, které umí jen auto. Fungují v úkolech i ve volné jízdě.</p>
+      <div class="cd-shop-grid">${ABIL.map(x => r.ab[x.id] ? `<div class="cd-item own"><span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${x.info}</small><span class="cd-price">✓ máš</span></div>`
+        : `<button type="button" class="cd-item${r.coins >= x.price ? '' : ' poor'}" data-cd-buy="a:${x.id}"${r.coins >= x.price ? '' : ' disabled'}><span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${x.info}</small><span class="cd-price">${x.price} 🪙</span></button>`).join('')}</div>
       <h4>🚜 Volná jízda a stavění</h4>
       <p class="note">Ve 🗺️ Volné jízdě jezdíš městem bez úkolu. Stavebním strojem pokládáš silnice (křižovatky vzniknou samy), bouráš a přenášíš stavby – všechno programem z bloků.</p>
       <div class="cd-shop-grid">${TOOLS.map(x => r.tools[x.id] ? `<div class="cd-item own"><span class="cd-item-e">${x.e}</span><b>${x.name}</b><small>${x.info}</small><span class="cd-price">✓ máš</span></div>`
@@ -1048,6 +1083,16 @@
   }
   function buy(id) {
     const r = st();
+    if (id.startsWith('fx:') || id.startsWith('a:')) {
+      const x = id.startsWith('fx:') ? READY.find(o => `fx:${o.id}` === id) : ABIL.find(o => `a:${o.id}` === id);
+      if (!x || r.coins < x.price) return;
+      if (id.startsWith('fx:')) { if (fxOf(x.id) || (x.at && r.done < x.at)) return; r.fx.push({ id: x.id, ico: x.ico, p: cleanProg(JSON.parse(JSON.stringify(x.p)), 0, { n: 0 }) }); }
+      else { if (r.ab[x.id]) return; r.ab[x.id] = 1; }
+      r.coins -= x.price; save(); SFX.reward(); confetti(30);
+      head($('#cdHead').innerHTML, score()); if (T) renderPal();
+      shop(`${x.ico || x.e} <b>${x.name}</b> je tvůj! Najdeš ho mezi bloky.`);
+      return;
+    }
     if (id === 'slot') {
       const pr = SLOT_PRICE[r.slots]; if (!pr || r.coins < pr) return;
       r.coins -= pr; r.slots++; save(); SFX.reward(); confetti(30);
@@ -1237,6 +1282,12 @@
       await anim(T.run.ms, k => { c.x = ox + DX[c.d] * k; c.y = oy + DY[c.d] * k; follow(); });
       c.x = nx; c.y = ny; T.moved++;
       if (T.free) { reveal(nx, ny, 1); if (T.lay) layRoad(nx, ny); }
+      await arrive(nx, ny);
+    }
+  }
+  /** Co se stane na políčku, kam auto dojelo: mince, vyzvednutí, mýto. */
+  async function arrive(nx, ny) {
+    {
       if (++T.run.steps > 400) throw new Stop('long');
       const coin = T.coins.find(o => !o.got && o.p[0] === nx && o.p[1] === ny);
       if (coin) { coin.got = true; SFX.tap(); }
@@ -1245,6 +1296,28 @@
       const ti = T.task.tolls.findIndex(p => p[0] === nx && p[1] === ny);
       if (ti >= 0) { if (T.tollsHit) T.tollsHit.add(ti); if (!T.run.quiet) await toll(); }
     }
+  }
+  const junction = (x, y) => [0, 1, 2, 3].filter(k => rd(x + DX[k], y + DY[k])).length >= 3;
+  /** ⚡ Turbo: rovně až ke křižovatce (nebo dokud to jde). */
+  async function turbo() {
+    const c = T.car, ms = T.run.ms; T.run.ms = ms * 0.5;
+    try {
+      let n = 0;
+      do { await move(1); n++; } while (n < 30 && canGo(c.x + DX[c.d], c.y + DY[c.d]) && !junction(c.x, c.y));
+    } finally { T.run.ms = ms; }
+  }
+  /** ⤴️ Skok: o dvě políčka dopředu, to mezi tím přeskočí. */
+  async function hop() {
+    const c = T.car, nx = c.x + 2 * DX[c.d], ny = c.y + 2 * DY[c.d];
+    if (!canGo(nx, ny)) throw new Stop('jump');
+    if (T.task.fuel && T.moved + 2 > T.task.fuel) throw new Stop('fuel');
+    if ((T.lights || []).some(l => l[0] === nx && l[1] === ny && l[2])) throw new Stop('red');
+    const ox = c.x, oy = c.y;
+    if (!T.run.quiet) SFX.tap();
+    await anim(T.run.ms * 1.6, k => { c.x = ox + 2 * DX[c.d] * k; c.y = oy + 2 * DY[c.d] * k; T.hop = Math.sin(k * Math.PI) * 0.7; follow(); });
+    T.hop = 0; c.x = nx; c.y = ny; T.moved += 2;
+    if (T.free) reveal(nx, ny, 1);
+    await arrive(nx, ny);
   }
   /** Kam vozidlo smí: auto jen po silnici, stroj kamkoli kromě vody a staveb. */
   function canGo(x, y) {
@@ -1300,6 +1373,8 @@
       if (!inner) light(p);
       if (b.t === 'F') await move(1);
       else if (b.t === 'J') await move(b.n);
+      else if (b.t === 'B') await turbo();
+      else if (b.t === 'G') await hop();
       else if (BLK[b.t] && BLK[b.t].tool) await tool(b.t);
       else if (b.t === 'L') await turn(-1);
       else if (b.t === 'R') await turn(1);
@@ -1461,7 +1536,7 @@
     const ok = await ask(`🚧 Mýto! Závora se zvedne, až spočítáš: <b>${opTxt(t)} = ?</b>`, t.result, t.op === '×' ? t.a : 0);
     if (!ok) T.mistakes++;
   }
-  const FREE_WHY = { crash: '💥 Tam už silnice nevede.', tree: '🌳 Strom.', long: '🔁 Program běží moc dlouho.', err: 'Něco se pokazilo.',
+  const FREE_WHY = { jump: '⤴️ Tam se doskočit nedá – za překážkou musí být silnice.', crash: '💥 Tam už silnice nevede.', tree: '🌳 Strom.', long: '🔁 Program běží moc dlouho.', err: 'Něco se pokazilo.',
     medge: '🚜 Dál stroj nemůže (voda nebo kraj světa).', mbuilt: '🚜 V cestě stojí stavba. Zbourej ji nebo ji objeď.',
     poor: '🪙 Došly mince na silnici (1 🪙 za políčko).', mach: 'Tenhle blok umí jen 🚜 stavební stroj.', mcar: '🚗 Tam parkuje auto, to bourat nejde.',
     mnothing: '💨 Před strojem nic není.', mfull: '🪝 Stroj už něco veze. Nejdřív to 📍 polož.', mempty: '📍 Stroj nic neveze. Nejdřív 🪝 zvedni stavbu.',
@@ -1532,7 +1607,7 @@
         fuel: t.job === 'fire' ? '🔥 Než jsi dojel, oheň se rozhořel. Jeď kratší cestou!' : t.job === 'ice' ? '🫠 Zmrzlina roztála! Jeď kratší cestou.' : '⛽ Došel benzín! Objížděj jen tam, kde je strom.',
         long: '🔁 Program běží moc dlouho.', boxes: '📫 Některé schránky zůstaly bez balíku.', toll: '🚧 Mýto jsi objel! Cesta musí vést přes všechna mýta.',
         wp: t.job === 'hosp' ? '🤕 Pacient zůstal na ulici! Cestou pro něj musíš zajet.' : t.job === 'ice' ? '🧒 Některé dítě zmrzlinu nedostalo.' : '🧒 Některé dítě zůstalo na ulici.',
-        red: '🚦 Projel jsi na červenou!', honk: '📢 Na zelenou se nestojí, auta za tebou troubí! ⏳ Počkej dávej jen, když svítí červená.', err: 'Něco se pokazilo.',
+        red: '🚦 Projel jsi na červenou!', jump: '⤴️ Tam se doskočit nedá – za překážkou musí být silnice.', honk: '📢 Na zelenou se nestojí, auta za tebou troubí! ⏳ Počkej dávej jen, když svítí červená.', err: 'Něco se pokazilo.',
         end: `Program skončil, ale ${goalIco(t)} je jinde.` }[fail];
       msg(`${why}${quietRun ? ' (v jiné zkoušce, než jsi viděl)' : ''} Oprav program a pusť ho znovu. 🔧`, 'bad');
       setTimeout(() => { if (T && !T.run) { resetObjs(); center(false); } }, 1600);

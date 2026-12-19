@@ -1906,7 +1906,7 @@ function mergeKid(base, local, server, path = '') {
     if (/(^|\.)last(\.|$)|^lastRound/.test(path)) return local;
     if (/(^|\.)best(\.|$)/.test(path)) return Math.max(local, server);
     if (/^rocket\.up\./.test(path)) return Math.max(local, server);   // díl koupený na dvou zařízeních není 2× lepší
-    if (path === 'code.slots' || /^code\.tools\./.test(path)) return Math.max(local, server);
+    if (path === 'code.slots' || /^code\.(tools|ab)\./.test(path)) return Math.max(local, server);
     const b = typeof base === 'number' ? base : 0;
     return Math.round((server + local - b) * 100) / 100;
   }
