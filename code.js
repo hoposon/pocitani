@@ -38,7 +38,8 @@
     addsub: { name: 'Sčítání a odčítání', gen: () => genAddSub() },
     mul: { name: 'Násobilka', gen: () => genMul('mul') },
   };
-  const TYPES = ['go', 'jed', 'toll', 'post', 'tree'];
+  const TYPES = ['go', 'jed', 'toll', 'post', 'tree', 'maze', 'light'];
+  const isTrack = t => t && (t.type === 'maze' || t.type === 'light');   // úkol na zvláštní dráze vedle města
   const DESTS = [['⛽', 'na benzínku'], ['🏤', 'na poštu'], ['🏫', 'ke škole'], ['🚒', 'k hasičům'], ['🏥', 'k nemocnici'],
     ['🏪', 'do obchodu'], ['🍦', 'pro zmrzlinu'], ['🏟️', 'na stadion'], ['🎡', 'na pouť'], ['🏰', 'k hradu'], ['🚉', 'na nádraží'], ['📚', 'do knihovny']];
   // čtvrti: hustota úseků, barva země, objekty na volných políčkách ('' = jen tráva)
@@ -50,8 +51,9 @@
     { name: 'Park', p: 0.5, ground: '#9fcf86', objs: '🌲 🌲 🌲 🌳 🌳 🌳 ⛲ 🏕️ 🦆 🌸 🌳 🪵 , ,' },
   ].map(d => ({ ...d, objs: d.objs.split(' ').map(o => (o === ',' ? '' : o)) }));
   const CAR_COL = { common: '#e63946', rare: '#3a86ff', legend: '#f4a300', mythic: '#9d4edd' };
-  const LVL_AT = [0, 3, 7, 11, 15, 19];                   // od kolika splněných úkolů je další úroveň
-  const LVL_TYPE = ['go', 'jed', 'toll', 'post', 'tree'];
+  const LVL_AT = [0, 2, 4, 7, 10, 12, 15, 18];          // od kolika splněných úkolů je další úroveň
+  const LVL_TYPE = ['go', 'jed', 'toll', 'post', 'tree', 'maze', 'light'];
+  const MIX = LVL_TYPE.length;                           // poslední úroveň: všechno namíchané
   // Stavebniny: stavby (příjem 🪙 po každém úkolu, s elektřinou dvojnásobný), elektrárny (osvětlí okolí), vlastní bloky
   const BUILD = [
     { id: 'house', e: '🏠', name: 'Domek', price: 20, inc: 1 },
@@ -147,8 +149,9 @@
       tx: int(t.tx, 0, WN - 1), ty: int(t.ty, 0, WN - 1), dest: int(t.dest, 0, DESTS.length - 1),
       ref: int(t.ref, 1, 99, 9), fuel: int(t.fuel, 0, 999), lvl: int(t.lvl, 0, 9), news: int(t.news, 0, 9), tow: int(t.tow, 0, 1), retry: int(t.retry, 0, 1),
       coins: pts(t.coins, 6), tolls: pts(t.tolls, 3), boxes: pts(t.boxes, 8), spots: pts(t.spots, 4),
+      seed: int(t.seed, 1, 2e9, 1), rt: int(t.rt, 0, 1),
     };
-    return road(x.sx, x.sy) && road(x.tx, x.ty) ? x : null;
+    return isTrack(x) || (road(x.sx, x.sy) && road(x.tx, x.ty)) ? x : null;
   }
   function st() {
     const r = S.code = S.code || {};
@@ -197,8 +200,9 @@
       cnt.n++;
       const x = { t: b.t };
       if (b.t === 'J' || b.t === 'P') { x.n = int(b.n, 0, 40); x.e = String(b.e ?? x.n).slice(0, 16); }
-      if (b.t === 'P') x.b = cleanProg(b.b, depth + 1, cnt);
-      if (b.t === 'I') { x.a = cleanProg(b.a, depth + 1, cnt); x.b = cleanProg(b.b, depth + 1, cnt); }
+      if (b.t === 'P' || b.t === 'W') x.b = cleanProg(b.b, depth + 1, cnt);
+      if (b.t === 'Q') x.s = Q_SENSE[b.s] ? b.s : 'F';
+      if (b.t === 'I' || b.t === 'Q') { x.a = cleanProg(b.a, depth + 1, cnt); x.b = cleanProg(b.b, depth + 1, cnt); }
       out.push(x);
     }
     return out;
@@ -297,16 +301,63 @@
     return null;
   }
 
+  /* ---------- dráhy vedle města: kukuřičné bludiště a dopravní hřiště ---------- */
+  let TRACK = null;   // Set políček dráhy, když se jede po ní (jinak null = město)
+  const rd = (x, y) => (TRACK ? TRACK.has(x * 2048 + y) : road(x, y));
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  /** Varianta v (0–2) dráhy úkolu: { cells: [[x, y]…] od startu do cíle, lights: [[x, y, červená 0/1]…] }. */
+  function genTrack(t, v, salt = 0) {
+    const K = (x, y) => x * 2048 + y;
+    if (t.type === 'light') {
+      const R = rng(t.seed), L = 8 + Math.floor(R() * 4), cells = [];
+      for (let i = 0; i <= L; i++) cells.push([t.sx + DX[t.sd] * i, t.sy + DY[t.sd] * i]);
+      const at = [];   // semafory na pevných, nepravidelných místech
+      while (at.length < 3) { const i = 2 + Math.floor(R() * (L - 2)); if (!at.includes(i)) at.push(i); }
+      at.sort((a, b) => a - b);
+      // 3 zkoušky = 3 různé kombinace barev (vždy aspoň jedna červená)
+      const C = rng(t.seed * 7 + 3), pats = [1, 2, 3, 4, 5, 6, 7].sort(() => C() - 0.5), pat = pats[v % 7];
+      const red = at.map((_, j) => (pat >> j) & 1);
+      return { cells, lights: at.map((i, j) => [cells[i][0], cells[i][1], red[j]]) };
+    }
+    const R = rng(t.seed * 31 + v * 7919 + salt * 104729 + 1), ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    for (let n = 0; n < 300; n++) {
+      const cells = [[t.sx, t.sy]], seen = new Set([K(t.sx, t.sy)]), L = ri(12, 17);
+      let x = t.sx, y = t.sy, d = t.sd, turns = { 1: 0, 3: 0 };
+      const free = (nx, ny, px, py) => {
+        if (nx < 2 || ny < 2 || nx >= WN - 2 || ny >= WN - 2 || seen.has(K(nx, ny))) return false;
+        for (let e = 0; e < 4; e++) { const ax = nx + DX[e], ay = ny + DY[e]; if (!(ax === px && ay === py) && seen.has(K(ax, ay))) return false; }
+        return true;
+      };
+      let seg = ri(2, 4);
+      while (cells.length <= L) {
+        if (seg > 0 && free(x + DX[d], y + DY[d], x, y)) { x += DX[d]; y += DY[d]; cells.push([x, y]); seen.add(K(x, y)); seg--; continue; }
+        const opts = t.rt ? [1] : R() < 0.5 ? [1, 3] : [3, 1];
+        const o = opts.find(e => { const nd = (d + e) % 4; return free(x + DX[nd], y + DY[nd], x, y); });
+        if (o == null) break;
+        d = (d + o) % 4; turns[o]++; seg = ri(1, 4);
+      }
+      if (cells.length < 10 || turns[1] + turns[3] < 3 || (!t.rt && (!turns[1] || !turns[3]))) continue;
+      // každá zkouška jiná: když vyjde stejně jako některá dřívější, zkusí se jiná
+      const sig = JSON.stringify(cells);
+      if (salt < 9 && Array.from({ length: v }, (_, u) => genTrack(t, u)).some(o => o && JSON.stringify(o.cells) === sig)) return genTrack(t, v, salt + 1);
+      return { cells, lights: [] };
+    }
+    return null;
+  }
+
   /* ---------- úkoly ---------- */
   function newTask() {
     const r = st(), lvl = lvlOf(r.done);
-    let type = lvl < 5 ? LVL_TYPE[lvl] : pick(['jed', 'toll', 'post', 'tree', 'jed']);
+    let type = lvl < MIX ? LVL_TYPE[lvl] : pick(['jed', 'toll', 'post', 'tree', 'maze', 'light', 'maze', 'jed']);
     const tries = type === 'tree' ? ['tree', 'post', 'jed'] : type === 'post' ? ['post', 'jed'] : [type, 'jed', 'go'];
     for (const ty of tries) {
       for (let g = 0; g < 6; g++) {
         const t = makeTask(ty, lvl);
         if (t) {
-          t.news = LVL_AT.includes(r.done) && lvl < 5 && ty === type ? 1 : 0;
+          t.news = LVL_AT.includes(r.done) && lvl < MIX && ty === type ? 1 : 0;
           r.task = t; save(); return t;
         }
       }
@@ -377,6 +428,14 @@
       reveal(x, y, 2); b.tiles.forEach(p => reveal(p[0], p[1], 1)); base.boxes.forEach(p => reveal(p[0], p[1], 1));
       return { ...base, tx: last[0], ty: last[1], ref: b.cost + 3 };
     }
+    if (type === 'maze' || type === 'light') {
+      const rt = type === 'maze' && (lvl === 5 && r.done < LVL_AT[5] + 2 || (lvl >= MIX && Math.random() < 0.3)) ? 1 : 0;
+      const t = { ...base, dest: 0, seed: rnd(1, 2e9), rt, tx: x, ty: y };
+      const tr = genTrack(t, 0); if (!tr) return null;
+      const end = tr.cells[tr.cells.length - 1];
+      // nejkratší: Dokud { Když volno ⬆️ { ⬆️ } jinak { (Když volno ↰ { ↰ } jinak) ↱ } } / Dokud { Když červená { ⏳ } jinak { ⬆️ } }
+      return { ...t, tx: end[0], ty: end[1], ref: type === 'light' || rt ? 4 : 6 };
+    }
     if (type === 'tree') {
       const D = distMap(x, y, 10), cand = [], k = 4;
       for (const [key, dd] of D) {
@@ -444,12 +503,16 @@
     P: { ico: '🔁', name: 'Opakuj', lvl: 3 },
     D: { ico: '📦', name: 'Doruč', lvl: 3 },
     I: { ico: '❓', name: 'Když strom', lvl: 4 },
+    W: { ico: '🔁', name: 'Dokud nejsi v cíli', lvl: 5 },
+    Q: { ico: '❓', name: 'Když je…', lvl: 5 },
+    A: { ico: '⏳', name: 'Počkej', lvl: 6 },
     S: { ico: '🛣️', name: 'Pokládej silnici', lvl: 99, tool: 'mach' },
     X: { ico: '✋', name: 'Přestaň', lvl: 99, tool: 'mach' },
     Z: { ico: '💥', name: 'Zbourej', lvl: 99, tool: 'demo' },
     U: { ico: '🪝', name: 'Zvedni', lvl: 99, tool: 'crane' },
     K: { ico: '📍', name: 'Polož', lvl: 99, tool: 'crane' },
   };
+  const Q_SENSE = { F: 'volno ⬆️ rovně', L: 'volno ↰ vlevo', R: 'volno ↱ vpravo', red: 'červená 🔴' };
   const bloku = n => `${n} ${n === 1 ? 'blok' : n >= 2 && n <= 4 ? 'bloky' : 'bloků'}`;
   const count = list => list.reduce((s, b) => s + 1 + (b.b ? count(b.b) : 0) + (b.a ? count(b.a) : 0), 0);
   /** Seznam podle cesty „“ / „1.b“ / „1.b.0.a“. */
@@ -472,11 +535,12 @@
     const i = T.at == null || T.at > l.length ? l.length : T.at;
     if (e != null) { b.n = n; b.e = e; }
     if (t === 'C') b.id = id;
-    if (t === 'P') b.b = [];
+    if (t === 'P' || t === 'W') b.b = [];
     if (t === 'I') { b.a = []; b.b = []; }
+    if (t === 'Q') { b.s = id; b.a = []; b.b = []; }
     edit(() => l.splice(i, 0, b));
     T.pick = '';
-    if (t === 'P' || t === 'I') { T.slot = `${T.slot ? T.slot + '.' : ''}${i}.${t === 'P' ? 'b' : 'a'}`; T.at = null; }
+    if ('PIWQ'.includes(t)) { T.slot = `${T.slot ? T.slot + '.' : ''}${i}.${t === 'P' || t === 'W' ? 'b' : 'a'}`; T.at = null; }
     else T.at = i + 1 >= l.length ? null : i + 1;
     renderProg();
     SFX.tap();
@@ -502,6 +566,10 @@
       ${bodyHtml(b.b, `${path}.b`)}</div>`;
     if (b.t === 'I') return `<div class="cd-box if"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">❓ Když je před tebou 🌳</button>
       ${bodyHtml(b.a, `${path}.a`)}<span class="cd-else">jinak</span>${bodyHtml(b.b, `${path}.b`)}</div>`;
+    if (b.t === 'W') return `<div class="cd-box rep"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">🔁 Dokud nejsi v cíli 🏁</button>
+      ${bodyHtml(b.b, `${path}.b`)}</div>`;
+    if (b.t === 'Q') return `<div class="cd-box if"><button type="button" class="cd-blk cd-hd${pk}" data-cd-del="${path}">❓ Když je ${Q_SENSE[b.s]}</button>
+      ${bodyHtml(b.a, `${path}.a`)}<span class="cd-else">jinak</span>${bodyHtml(b.b, `${path}.b`)}</div>`;
     if (b.t === 'C') { const f = fxOf(b.id); return `<button type="button" class="cd-blk cd-fx${pk}" data-cd-del="${path}" title="Vlastní blok">${f ? f.ico : '❔'}</button>`; }
     const x = BLK[b.t];
     return `<button type="button" class="cd-blk${pk}" data-cd-del="${path}" title="${x.name}">${x.ico}${b.t === 'J' ? ` <b>${esc(b.e)}</b>` : ''}</button>`;
@@ -519,7 +587,7 @@
     $('#cdUndo').disabled = !T.hist.length;
   }
   function renderPal() {
-    const lvl = T.task.lvl >= 5 ? 9 : T.task.lvl, r = st();
+    const lvl = T.task.lvl >= MIX ? 9 : T.task.lvl, r = st();
     $('#cdPal').innerHTML = Object.entries(BLK).filter(([, x]) => x.lvl <= lvl || (T.free && T.veh === 'mach' && x.tool && r.tools[x.tool])).map(([k, x]) =>
       `<button type="button" class="cd-pal-b" data-cd-add="${k}"><span>${x.ico}</span>${x.name}${k === 'J' ? ' N' : k === 'P' ? ' N×' : ''}</button>`).join('') +
       r.fx.map(f => `<button type="button" class="cd-pal-b fx" data-cd-add="C:${f.id}" title="${esc(fxText(f.p))}"><span>${f.ico}</span>${fxText(f.p, 4)}</button>`).join('') +
@@ -529,7 +597,7 @@
   /** Krátký popis obsahu vlastního bloku z ikon („↰ ↰“). */
   function fxText(p, max = 99) {
     const ic = [];
-    const walk = l => l.forEach(b => { ic.push(b.t === 'J' || b.t === 'P' ? `${BLK[b.t].ico}${b.n}` : BLK[b.t].ico); if (b.b && b.t === 'P') walk(b.b); });
+    const walk = l => l.forEach(b => { ic.push(b.t === 'J' || b.t === 'P' ? `${BLK[b.t].ico}${b.n}` : BLK[b.t].ico); if (b.b && (b.t === 'P' || b.t === 'W')) walk(b.b); });
     walk(p);
     return ic.length > max ? ic.slice(0, max).join('') + '…' : ic.join('');
   }
@@ -579,6 +647,16 @@
       strip(T.prog); T.hist = []; T.slot = ''; T.at = null; T.pick = '';
     }
     save();
+  }
+  /** Senzor pro blok „Když je…“: na co se auto dívá. */
+  function senseCards() {
+    const red = (T.task.lvl >= 6);
+    $('#cdCards').innerHTML = `<div class="cd-cards-in"><p><b>❓ Na co se má auto podívat?</b></p>
+      <div class="row-btns">${Object.entries(Q_SENSE).filter(([k]) => k !== 'red' || red).map(([k, v]) =>
+        `<button type="button" class="btn" data-cd-q="${k}">Když je ${v}</button>`).join('')}</div>
+      <p class="note">„Volno“ = auto tam může jet (je tam silnice a nic nestojí v cestě).</p>
+      <button type="button" class="btn small" data-cd-card="x">Zpět</button></div>`;
+    $('#cdCards').hidden = false;
   }
   /** Jeď N / Opakuj N×: 1) dítě vybere číslo, 2) doplní mezeru v příkladu, který dá to číslo. */
   function cards(t, n) {
@@ -638,6 +716,15 @@
     for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) {
       const px = sx(x), py = sy(y);
       if (x < 0 || y < 0 || x >= WN || y >= WN) { g.fillStyle = '#8fa3b8'; g.fillRect(px, py, z + 1, z + 1); continue; }
+      if (TRACK) {   // bludiště / hřiště místo města
+        const on = TRACK.has(x * 2048 + y), mz = T.task.type === 'maze';
+        g.fillStyle = on ? '#7d828a' : mz ? '#e3d58a' : '#b6d99a'; g.fillRect(px, py, z + 1, z + 1);
+        if (!on && !V.over) {
+          const e = mz ? (h(x, y, 7) < 0.85 ? '🌽' : '🌾') : h(x, y, 7) < 0.18 ? '🌳' : h(x, y, 7) < 0.24 ? '🌷' : '';
+          if (e) { g.font = `${z * 0.78}px serif`; g.fillText(e, px + z / 2, py + z * 0.55); }
+        }
+        continue;
+      }
       if (!isSeen(x, y)) {
         g.fillStyle = V.over ? '#aeb6c2' : '#dde2e9'; g.fillRect(px, py, z + 1, z + 1);
         if (!V.over && h(x, y, 5) < 0.12) { g.font = `${z * 0.7}px serif`; g.globalAlpha = 0.6; g.fillText('☁️', px + z / 2, py + z / 2); g.globalAlpha = 1; }
@@ -680,7 +767,7 @@
     g.strokeStyle = `rgba(255,209,102,${0.5 + pulse * 0.5})`; g.lineWidth = Math.max(2, z * 0.1);
     if (!T.free) {
       g.beginPath(); g.arc(sx(t.tx) + z / 2, sy(t.ty) + z / 2, z * (V.over ? 2.5 : 0.62), 0, Math.PI * 2); g.stroke();
-      if (t.type !== 'post') icon([t.tx, t.ty], DESTS[t.dest][0], V.over ? 3 : 0.8);
+      if (t.type !== 'post') icon([t.tx, t.ty], isTrack(t) ? '🏁' : DESTS[t.dest][0], V.over ? 3 : 0.8);
     } else if (!V.over) {
       const r = S.code, o = T.veh === 'mach' ? r.pos : (r.tools.mach ? r.mpos : null);
       if (o) { g.globalAlpha = 0.7; icon([o.x, o.y], T.veh === 'mach' ? '🚗' : '🚜', 0.7); g.globalAlpha = 1; }
@@ -688,11 +775,18 @@
     if (V.over) { drawCar(g, sx, sy, z, 3); return; }
     T.coins.forEach(c => { if (c.got) return; icon(c.p, '🪙', 0.6); g.font = `bold ${z * 0.32}px sans-serif`; g.fillStyle = '#5a3a00'; g.fillText(c.v, sx(c.p[0]) + z * 0.78, sy(c.p[1]) + z * 0.22); });
     t.tolls.forEach(p => icon(p, '🚧', 0.7));
+    (T.lights || []).forEach(l => {   // semafor: barevné kolečko na silnici
+      const cx = sx(l[0]) + z / 2, cy = sy(l[1]) + z / 2;
+      g.fillStyle = l[2] ? 'rgba(230,57,70,.35)' : 'rgba(42,157,143,.35)'; g.fillRect(sx(l[0]), sy(l[1]), z, z);
+      g.fillStyle = '#222'; g.beginPath(); g.roundRect(cx - z * 0.17, cy - z * 0.36, z * 0.34, z * 0.72, z * 0.08); g.fill();
+      g.fillStyle = l[2] ? '#ff3b3b' : '#4a2222'; g.beginPath(); g.arc(cx, cy - z * 0.17, z * 0.12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = l[2] ? '#1d3b2f' : '#3ddc84'; g.beginPath(); g.arc(cx, cy + z * 0.17, z * 0.12, 0, Math.PI * 2); g.fill();
+    });
     T.boxes.forEach(b => icon(b.p, b.done ? '📬' : '📫', 0.7));
     t.spots.forEach((p, i) => icon(p, T.trees && T.trees.includes(i) ? '🌳' : '❔', T.trees && T.trees.includes(i) ? 0.85 : 0.55));
     drawCar(g, sx, sy, z, 1);
     V.arrows = [];
-    if (!T.free) { const a = edgeArrow(g, W, H, sx, sy, z, [t.tx, t.ty], t.type === 'post' ? '📫' : DESTS[t.dest][0], '#e09f00'); if (a) V.arrows.push([...a, 'goal']); }
+    if (!T.free) { const a = edgeArrow(g, W, H, sx, sy, z, [t.tx, t.ty], t.type === 'post' ? '📫' : isTrack(t) ? '🏁' : DESTS[t.dest][0], '#e09f00'); if (a) V.arrows.push([...a, 'goal']); }
     const ca = edgeArrow(g, W, H, sx, sy, z, [Math.round(T.car.x), Math.round(T.car.y)], T.veh === 'mach' ? '🚜' : '🚗', '#d62828'); if (ca) V.arrows.push([...ca, 'car']);
   }
   function drawCar(g, sx, sy, z, k) {
@@ -731,10 +825,12 @@
     if (!T) return;
     const gb = $('[data-cd="goal"]'); if (gb) gb.hidden = !!T.free;   // ve volné jízdě cíl není
     if (onTask && !T.free) {
-      V.cx = (T.task.sx + T.task.tx) / 2 + 0.5; V.cy = (T.task.sy + T.task.ty) / 2 + 0.5;
+      let x0 = Math.min(T.task.sx, T.task.tx), x1 = Math.max(T.task.sx, T.task.tx), y0 = Math.min(T.task.sy, T.task.ty), y1 = Math.max(T.task.sy, T.task.ty);
+      if (TRACK) for (const k of TRACK) { const x = Math.floor(k / 2048), y = k % 2048; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      V.cx = (x0 + x1) / 2 + 0.5; V.cy = (y0 + y1) / 2 + 0.5;
       const cv = $('#cdMap'), W = cv && cv.clientWidth, H = cv && cv.clientHeight;
-      if (W && H) {   // auto i cíl se musí vejít (s okrajem), jinak oddálit až na nejmenší zoom
-        const fit = Math.min(W / (Math.abs(T.task.tx - T.task.sx) + 3), H / (Math.abs(T.task.ty - T.task.sy) + 3));
+      if (W && H) {   // celá cesta (auto i cíl, u bludiště celé bludiště) se musí vejít, jinak oddálit až na nejmenší zoom
+        const fit = Math.min(W / (x1 - x0 + 3), H / (y1 - y0 + 3));
         if (fit < V.z) V.z = Math.max(22, Math.floor(fit));
       }
     }
@@ -901,9 +997,10 @@
       ${T.done && !T.free ? `<div class="row-btns"><button class="btn btn-primary" type="button" data-cd="next">Další úkol ▶</button><button class="btn" type="button" data-cd="shop">🏗️ Stavebniny</button></div>` : ''}`, 'good');
   }
   function play() {
+    TRACK = null;
     const r = st();
     const task = r.task || newTask();
-    T = { task, prog: [], hist: [], slot: '', at: null, pick: '', pend: null, gapBad: 0, mk: null, place: null, fxDel: '', run: null, tries: 0,
+    T = { task, prog: [], hist: [], slot: '', at: null, pick: '', pend: null, gapBad: 0, mk: null, place: null, fxDel: '', run: null, tries: 0, mv: 0,
       car: { x: task.sx, y: task.sy, d: task.sd, ang: task.sd }, coins: [], boxes: [], trees: null };
     resetObjs();
     $('#cdMenu').hidden = true; $('#cdShop').hidden = true; $('#cdPlay').hidden = false; $('#cdCards').hidden = true; $('#cdAsk').hidden = true;
@@ -918,6 +1015,7 @@
   const passOn = () => st().free === dayKey();
   const freeHead = () => T.veh === 'mach' ? '🚜 Stavění' : '🗺️ Volná jízda';
   function playFree(veh) {
+    TRACK = null;
     const r = st();
     if (veh === 'mach' && !r.tools.mach) veh = 'car';
     const p = veh === 'mach' ? r.mpos : r.pos;
@@ -958,15 +1056,30 @@
     T.boxes = t.boxes.map(p => ({ p, done: false }));
     T.tollsHit = new Set();
     T.moved = 0; T.mistakes = 0; T.trees = null;
+    TRACK = null; T.lights = null;
+    if (isTrack(t)) {
+      const tr = genTrack(t, T.mv || 0);
+      if (tr) {
+        TRACK = new Set(tr.cells.map(p => p[0] * 2048 + p[1]));
+        T.lights = tr.lights.map(l => [...l]);
+        const e = tr.cells[tr.cells.length - 1]; t.tx = e[0]; t.ty = e[1];
+      }
+    }
   }
   function taskText() {
     const t = T.task, [e, to] = DESTS[t.dest];
     const NEWS = { jed: '🆕 Nový blok <b>⏩ Jeď N</b>: vybereš kartu s příkladem, kolik polí má auto jet.',
       toll: '🆕 Na cestě je <b>mýto 🚧</b>: musíš jím projet a spočítat příklad. Objet ho nejde.',
       post: '🆕 Nové bloky <b>🔁 Opakuj</b> a <b>📦 Doruč</b>: bloky uvnitř Opakuj se zopakují tolikrát, kolik ukáže karta.',
-      tree: '🆕 Nový blok <b>❓ Když</b>: když je před autem strom, udělá bloky nahoře, jinak bloky pod „jinak“.' };
+      tree: '🆕 Nový blok <b>❓ Když</b>: když je před autem strom, udělá bloky nahoře, jinak bloky pod „jinak“.',
+      maze: '🆕 Nové bloky <b>🔁 Dokud nejsi v cíli</b> a <b>❓ Když je volno</b>: auto se samo podívá, kam může jet. Zkus: <b>🔁 Dokud nejsi v cíli</b> → do něj <b>❓ Když je volno ⬆️</b> → do horní části ⬆️ Rovně, pod „jinak“ ↱ Doprava. Takový program projede jakékoli bludiště!',
+      light: '🆕 Nový blok <b>⏳ Počkej</b> a nová otázka <b>❓ Když je červená 🔴</b>: auto pozná, že semafor před ním svítí červeně.' };
     let s = '';
-    if (t.type === 'post') s = `📦 Rozvez balíky do všech ${t.boxes.length} schránek 📫. Ve schránce zastav a dej <b>📦 Doruč</b>.`;
+    if (t.type === 'maze') s = `🌽 <b>Kukuřičné bludiště</b>: dojeď do cíle 🏁. Při každé ze 3 zkoušek je bludiště jiné, takže vyklikaná cesta nestačí –
+      auto se musí <b>samo dívat</b>, kam může jet (🔁 Dokud nejsi v cíli + ❓ Když je volno).${t.rt ? ' Tohle bludiště zatáčí <b>jen doprava</b>.' : ' Zatáčí doleva i doprava.'}`;
+    else if (t.type === 'light') s = `🚦 <b>Dopravní hřiště</b>: dojeď rovně do cíle 🏁. Semafory svítí při každé ze 3 zkoušek jinak. Na červenou musíš ⏳ počkat,
+      ale na zelenou se nestojí. Pomůže 🔁 Dokud nejsi v cíli + ❓ Když je červená.`;
+    else if (t.type === 'post') s = `📦 Rozvez balíky do všech ${t.boxes.length} schránek 📫. Ve schránce zastav a dej <b>📦 Doruč</b>.`;
     else if (t.type === 'tree') s = `🌳 Dojeď ${to} ${e}. Na místech ❔ může spadnout strom, ale nevíš kde. Program musí dojet, ať spadne kdekoli nebo nikde.
       Benzín vystačí jen na <b>${t.fuel} polí</b>, objíždět pořád nejde.`;
     else s = `🎯 Dojeď ${to} ${e}.${t.coins.length ? ' Cestou můžeš sebrat mince 🪙.' : ''}${t.tolls.length ? ` Cestou musíš projet ${t.tolls.length > 1 ? 'oběma mýty' : 'mýtem'} 🚧, objet ${t.tolls.length > 1 ? 'je' : 'ho'} nejde.` : ''}`;
@@ -1010,6 +1123,11 @@
         throw new Stop(treeAt(nx, ny) ? 'tree' : T.veh === 'mach' ? (builtMap().has(nx * 2048 + ny) ? 'mbuilt' : 'medge') : 'crash');
       }
       if (T.task.fuel && T.moved >= T.task.fuel) throw new Stop('fuel');
+      if ((T.lights || []).some(l => l[0] === nx && l[1] === ny && l[2])) {
+        await anim(T.run.ms * 0.6, k => { const b = Math.sin(k * Math.PI) * 0.25; c.x = Math.round(c.x) + DX[c.d] * b; c.y = Math.round(c.y) + DY[c.d] * b; });
+        c.x = Math.round(c.x); c.y = Math.round(c.y);
+        throw new Stop('red');
+      }
       const ox = c.x, oy = c.y;
       await anim(T.run.ms, k => { c.x = ox + DX[c.d] * k; c.y = oy + DY[c.d] * k; follow(); });
       c.x = nx; c.y = ny; T.moved++;
@@ -1023,7 +1141,7 @@
   }
   /** Kam vozidlo smí: auto jen po silnici, stroj kamkoli kromě vody a staveb. */
   function canGo(x, y) {
-    if (T.veh !== 'mach') return road(x, y) && !treeAt(x, y);
+    if (T.veh !== 'mach') return rd(x, y) && !treeAt(x, y);
     if (x < 0 || y < 0 || x >= WN || y >= WN) return false;
     return road(x, y) || (!water(x, y) && !builtMap().has(x * 2048 + y));
   }
@@ -1089,11 +1207,35 @@
         const c = T.car, yes = treeAt(c.x + DX[c.d], c.y + DY[c.d]);
         await sleep(T.run.ms * 0.4);
         await exec(yes ? b.a : b.b, `${p}.${yes ? 'a' : 'b'}`, inner);
+      } else if (b.t === 'W') {
+        for (let k = 0; !(T.car.x === T.task.tx && T.car.y === T.task.ty); k++) {
+          if (k >= 80 || T.task.type === 'free') throw new Stop('long');
+          if (!inner) light(p);
+          await sleep(T.run.ms * 0.2);
+          await exec(b.b, `${p}.b`, inner);
+        }
+      } else if (b.t === 'Q') {
+        const yes = sense(b.s);
+        if (!inner) light(p);
+        await sleep(T.run.ms * 0.4);
+        await exec(yes ? b.a : b.b, `${p}.${yes ? 'a' : 'b'}`, inner);
+      } else if (b.t === 'A') {
+        const L = redAhead();
+        if (!L) throw new Stop('honk');
+        if (!T.run.quiet) msg('⏳ Čekáme na zelenou…');
+        await sleep(T.run.ms * 2.5); L[2] = 0;
       } else if (b.t === 'C') {
         const f = fxOf(b.id);
         if (f) { await sleep(T.run.ms * 0.2); await exec(f.p, `${p}.x`, true); }
       }
     }
+  }
+  /** Semafor na políčku před autem, když svítí červeně. */
+  function redAhead() { const c = T.car, x = c.x + DX[c.d], y = c.y + DY[c.d]; return (T.lights || []).find(l => l[0] === x && l[1] === y && l[2]) || null; }
+  function sense(s) {
+    if (s === 'red') return !!redAhead();
+    const c = T.car, d = s === 'L' ? (c.d + 3) % 4 : s === 'R' ? (c.d + 1) % 4 : c.d;
+    return canGo(c.x + DX[d], c.y + DY[d]);
   }
   function light(p) {
     $$('#cdProg .cd-blk.on').forEach(e => e.classList.remove('on'));
@@ -1248,17 +1390,19 @@
     if (T.free) { await runFree(T.prog); return; }
     $('#cdCards').hidden = true;
     const t = T.task;
-    const scen = t.type === 'tree' ? shuffle([[0], [1]]).concat([[]]) : [null];
+    const scen = t.type === 'tree' ? shuffle([[0], [1]]).concat([[]]) : isTrack(t) ? [null, null, null] : [null];
     T.tries++;
     setRunning(true);
     msg('🚗 Jedeme…');
     let fail = null, si = 0;
     try {
       for (si = 0; si < scen.length; si++) {
+        T.mv = si;
         resetObjs();
         T.trees = scen[si];
         T.run = { stop: false, steps: 0, ms: si === 0 ? 300 : 110, quiet: si > 0 };
-        if (si > 0) { msg(scen[si].length ? `🔁 Zkouška ${si + 1}/${scen.length}: strom spadl jinde…` : `🔁 Zkouška ${si + 1}/${scen.length}: žádný strom…`); center(false); await sleep(600); }
+        if (si > 0 && isTrack(t)) { msg(`🔁 Zkouška ${si + 1}/3: ${t.type === 'maze' ? 'bludiště se změnilo…' : 'semafory svítí jinak…'}`); center(false); await sleep(700); }
+        else if (si > 0) { msg(scen[si].length ? `🔁 Zkouška ${si + 1}/${scen.length}: strom spadl jinde…` : `🔁 Zkouška ${si + 1}/${scen.length}: žádný strom…`); center(false); await sleep(600); }
         await exec(T.prog, '');
         if (t.type === 'post') { if (T.boxes.some(b => !b.done)) throw new Stop('boxes'); }
         else if (T.car.x !== t.tx || T.car.y !== t.ty) throw new Stop('end');
@@ -1277,8 +1421,9 @@
     if (fail) {
       SFX.fail();
       const why = { crash: '💥 Bum! Tam už silnice nevede.', tree: '🌳 Auto narazilo do stromu.', fuel: '⛽ Došel benzín! Objížděj jen tam, kde je strom.',
-        long: '🔁 Program běží moc dlouho.', boxes: '📫 Některé schránky zůstaly bez balíku.', toll: '🚧 Mýto jsi objel! Cesta musí vést přes všechna mýta.', err: 'Něco se pokazilo.',
-        end: `Program skončil, ale ${DESTS[t.dest][0]} je jinde.` }[fail];
+        long: '🔁 Program běží moc dlouho.', boxes: '📫 Některé schránky zůstaly bez balíku.', toll: '🚧 Mýto jsi objel! Cesta musí vést přes všechna mýta.',
+        red: '🚦 Projel jsi na červenou!', honk: '📢 Na zelenou se nestojí, auta za tebou troubí! ⏳ Počkej dávej jen, když svítí červená.', err: 'Něco se pokazilo.',
+        end: `Program skončil, ale ${isTrack(t) ? 'cíl 🏁' : DESTS[t.dest][0]} je jinde.` }[fail];
       msg(`${why}${quietRun ? ' (v jiné zkoušce, než jsi viděl)' : ''} Oprav program a pusť ho znovu. 🔧`, 'bad');
       setTimeout(() => { if (T && !T.run) { resetObjs(); center(false); } }, 1600);
       return;
@@ -1300,8 +1445,10 @@
     T.run = null; T.done = true;
     setRunning(false);
     const n = count(T.prog), short = n <= t.ref, clean = T.tries === 1 && !T.mistakes && !T.gapBad;
+    const back = isTrack(t);   // z bludiště / hřiště zpátky do města, kde auto stálo
     if (t.retry) {   // opakovaný úkol: jde už jen o kratší program
-      r.pos = { x: T.car.x, y: T.car.y, d: T.car.d }; r.task = null;
+      if (!back) r.pos = { x: T.car.x, y: T.car.y, d: T.car.d };
+      r.task = null;
       if (short) r.coins += COIN.short;
       save();
       head(`🧑‍💻 Úkol ${r.done}`, score());
@@ -1328,15 +1475,14 @@
     const gift = short && clean && Math.random() < 0.3 && window.codeGift ? window.codeGift() : null;
     r.stars += stars; r.done++;
     T.again = short ? null : { task: { ...t, retry: 1, coins: [], news: 0, tow: 0 }, prog: JSON.stringify(T.prog) };
-    r.pos = { x: T.car.x, y: T.car.y, d: T.car.d };
-    reveal(T.car.x, T.car.y, 2);
+    if (!back) { r.pos = { x: T.car.x, y: T.car.y, d: T.car.d }; reveal(T.car.x, T.car.y, 2); }
     r.task = null;
     save();
     notePlay('code'); noteDone('code');
     SFX.reward(); confetti(stars * 25);
     head(`🧑‍💻 Úkol ${r.done} splněn!`, score());
     const next = lvlOf(r.done) > lvlOf(r.done - 1);
-    msg(`<b>${t.type === 'post' ? '📬 Všechny balíky doručené!' : `Dojel jsi ${DESTS[t.dest][1]} ${DESTS[t.dest][0]}!`}</b> <b class="cd-earn">+${earn} 🪙</b>
+    msg(`<b>${t.type === 'post' ? '📬 Všechny balíky doručené!' : t.type === 'maze' ? '🌽 Prošel jsi všemi bludišti!' : t.type === 'light' ? '🚦 Projel jsi celé hřiště, ať svítilo cokoli!' : `Dojel jsi ${DESTS[t.dest][1]} ${DESTS[t.dest][0]}!`}</b> <b class="cd-earn">+${earn} 🪙</b>
       <div class="cd-lines">${lines.map(([a, v]) => `<span>${a} <b>+${v}</b></span>`).join('')}</div>
       ${short ? '' : `<span class="cd-tip">✂️ Tvůj program má ${bloku(n)}, jde to na ${t.ref}${r.fx.length ? ' – zkus vlastní blok' : ''}. Nejkratší dá +${COIN.short} 🪙.</span>`}
       ${clean ? '' : `<span class="cd-tip">${T.tries > 1 ? `Povedlo se na ${T.tries}. pokus.` : 'Byla tam chybička v počítání.'} Napoprvé bez chyby dá +${COIN.clean} 🪙.</span>`}
@@ -1419,9 +1565,11 @@
     if (ad) {
       const t = ad.dataset.cdAdd;
       if (!BLK[t]) return;
-      if (t === 'J' || t === 'P') cards(t); else addBlock(t);
+      if (t === 'J' || t === 'P') cards(t); else if (t === 'Q') senseCards(); else addBlock(t);
       return;
     }
+    const qs = e.target.closest('[data-cd-q]');
+    if (qs) { $('#cdCards').hidden = true; if (Q_SENSE[qs.dataset.cdQ]) addBlock('Q', 0, null, qs.dataset.cdQ); return; }
     const del = e.target.closest('[data-cd-del]');
     if (del && T.mk) { mkTap(del.dataset.cdDel); return; }
     if (del) {

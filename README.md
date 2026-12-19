@@ -130,7 +130,12 @@ Kontrola každý příklad nezávisle přepočítá po cifrách a ověří druh 
     → vybrat obrázek; v programu se počítá jako 1 blok, zůstává do dalších úkolů, maže se ve Stavebninách dvojím klepnutím),
     stavby do města (🏠 až 🏰, 20–800 🪙, každá další stejná dražší; postaví se klepnutím na volnou trávu v odkryté části,
     po každém úkolu vydělávají) a elektrárny (🔆 🌀 🏭, osvětlí okolí 5–15 polí: lampy u silnic a rozsvícené stavby,
-    které vydělávají dvakrát víc). Po správné odpovědi na sebrané mince se nabídne **🎲 bonusová hra** (může ji odmítnout), náhodně jedna ze tří:
+    které vydělávají dvakrát víc). **Senzory (od 12. úkolu):** 🌽 *kukuřičné bludiště* a 🚦 *dopravní hřiště* jsou dráhy vedle města (auto se pak vrátí,
+    kde stálo). Program se pustí na 3 zkoušky a bludiště se pokaždé změní / semafory svítí jinak, takže vyklikaná cesta
+    nestačí: potřeba jsou bloky 🔁 *Dokud nejsi v cíli*, ❓ *Když je volno* ⬆️/↰/↱ / *Když je červená* a ⏳ *Počkej*
+    (na zelenou = chyba, auta troubí). Nejkratší: bludiště jen doprava 4 bloky, doleva i doprava 6, hřiště 4.
+    Úrovně: 0 jízda, 2 Jeď N, 4 mýto, 7 pošta (Opakuj), 10 strom (Když), 12 bludiště, 15 hřiště, od 18 vše namíchané.
+    Po správné odpovědi na sebrané mince se nabídne **🎲 bonusová hra** (může ji odmítnout), náhodně jedna ze tří:
     🃏 dvojice do počtu mincí (+1 🪙 za dvojici, 25 s), 💰 pokladna (zaplať částku co nejméně mincemi: nejméně = mince
     z cesty znovu, max 20, jinak +2) a 🎡 kolo štěstí (+2/+3/+5/×2, ale jen se správně spočítaným příkladem).
     Když program nebyl nejkratší, jde úkol hned **✂️ zkusit kratší**: stejný úkol
