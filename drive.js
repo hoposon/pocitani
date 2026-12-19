@@ -604,7 +604,7 @@
   /* ---------- ovládání ---------- */
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-drv-car]');
-    if (c) { st().car = c.dataset.drvCar; save(); openDrive(); return; }
+    if (c) { const y = window.scrollY; st().car = c.dataset.drvCar; save(); openDrive(); window.scrollTo(0, y); return; }   // výběr auta: zůstat, kde byl
     const go = e.target.closest('[data-drv-go]');
     if (go) { start(go.dataset.drvGo); return; }
     if (e.target.closest('[data-drv-setup]')) { openDrive(); return; }
